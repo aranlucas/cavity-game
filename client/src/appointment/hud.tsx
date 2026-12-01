@@ -200,9 +200,10 @@ export function ClinicHud({
                 "Approach the patient chair"
               )}
             </button>
-            <span>WASD / arrows to walk · drag to look</span>
+            <span className="keyboard-instruction">WASD / arrows to walk · drag to look</span>
+            <span className="touch-instruction">Hold the arrow buttons to walk · drag to look</span>
           </div>
-          <div className="movement-pad" aria-label="Movement controls">
+          <div className="movement-pad" role="group" aria-label="Movement controls">
             {padOrder.map((direction, i) => (
               <button
                 type="button"
@@ -370,24 +371,34 @@ export function ClinicHud({
           Back to the clinic →
         </button>
         <div className="controls-list">
-          <p>
-            <kbd>WASD</kbd> Walk around the clinic
-          </p>
-          <p>
-            <kbd>Drag</kbd> Look around / orbit during treatment
-          </p>
-          <p>
-            <kbd>E</kbd> Sit beside the patient chair
-          </p>
-          <p>
-            <kbd>1—5</kbd> Select a dental instrument
-          </p>
-          <p>
-            <kbd>Hold</kbd> Treat a marked tooth (or Tab + Space)
-          </p>
-          <p>
-            <kbd>Q</kbd> Step back into the room
-          </p>
+          <div className="touch-instruction">
+            <p>Hold an arrow button to walk. Drag the room to look around.</p>
+            <p>
+              At the chair, tap Begin or Resume treatment. Pick an instrument, then hold a marked
+              tooth. Tap Room to step away.
+            </p>
+          </div>
+          <details className="keyboard-reference">
+            <summary>Keyboard and mouse controls</summary>
+            <p>
+              <kbd>WASD</kbd> Walk around the clinic
+            </p>
+            <p>
+              <kbd>Drag</kbd> Look around / orbit during treatment
+            </p>
+            <p>
+              <kbd>E</kbd> Sit beside the patient chair
+            </p>
+            <p>
+              <kbd>1—5</kbd> Select a dental instrument
+            </p>
+            <p>
+              <kbd>Hold</kbd> Treat a marked tooth (or Tab + Space)
+            </p>
+            <p>
+              <kbd>Q</kbd> Step back into the room
+            </p>
+          </details>
         </div>
         <p className="menu-tip">
           Inspect, clean, repair, fill, then cure. Use short bur passes and reassure your patient

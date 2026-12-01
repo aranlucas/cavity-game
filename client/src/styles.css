@@ -465,6 +465,7 @@ kbd {
 .pause-menu {
   width: min(450px, calc(100vw - 36px));
   max-height: 90dvh;
+  overscroll-behavior: contain;
   overflow: auto;
   border: 1px solid #cedac43b;
   background: #2c4439;
@@ -489,6 +490,9 @@ kbd {
 .pause-menu > .primary {
   margin: 20px 0;
   width: 100%;
+}
+.touch-instruction {
+  display: none;
 }
 .controls-list {
   border-top: 1px solid #cad9bd33;
@@ -892,5 +896,28 @@ h1 small,
     display: grid;
     right: 18px;
     bottom: 114px;
+  }
+}
+
+.pause-menu .keyboard-reference {
+  margin-top: 0;
+  color: inherit;
+}
+.pause-menu summary {
+  padding-block: 10px;
+  cursor: pointer;
+}
+@media (pointer: coarse) {
+  .interact-prompt > .keyboard-instruction,
+  .interact-prompt .primary kbd {
+    display: none;
+  }
+  .touch-instruction,
+  .interact-prompt > .touch-instruction {
+    display: block;
+  }
+  .controls-list .touch-instruction p {
+    font-size: 14px;
+    line-height: 1.5;
   }
 }
