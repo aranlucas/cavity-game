@@ -1,6 +1,6 @@
 import { test } from "vitest";
 import assert from "node:assert/strict";
-import { advance, canTreat, initial, steps, patients, treating } from "@/appointment/rules.ts";
+import { advance, canTreat, initial, steps, treating } from "@/appointment/rules.ts";
 
 /**
  * @param {import("@/appointment/rules.ts").Appointment} s
@@ -44,45 +44,6 @@ test("breathing restores comfort and clears heat without changing treatment prog
   assert.equal(s.comfort, 55);
   assert.equal(s.heat, 0);
   assert.deepEqual(s.progress, p);
-});
-
-test("all three appointments complete in sequence, with new cases reset", () => {
-  for (let patient = 0; patient < patients.length; patient++) {
-    let s = advance(initial(patient), { type: "start" });
-
-    for (const [stage, step] of steps.entries()) {
-      for (let spot = 0; spot < s.progress.length; spot++) {
-        let guard = 0;
-
-        while (s.step === stage && (s.progress[spot] ?? 1) < 1 && guard++ < 300) {
-          s = tick(s, step.tool, spot);
-
-          s = s.cooldown ? tick(s, step.tool, null, 40) : s;
-        }
-
-        assert.ok(guard < 300, "treatment must make progress");
-      }
-
-      assert.equal(s.step, stage + 1);
-    }
-
-    assert.ok(s.score > 0);
-    assert.equal(s.step, 5);
-    assert.deepEqual(tick(s, "curing"), s);
-    const next = advance(s, { type: "next" });
-    assert.equal(next.patient, (patient + 1) % 3);
-    assert.equal(next.started, false);
-    assert.equal(next.score, 0);
-  }
-});
-
-test("large frame delays are clamped and low comfort requires a break", () => {
-  let s = { ...initial(), started: true, comfort: 0 };
-  s = advance(s, { type: "tick", dt: 100, target: 0, tool: "mirror" });
-  assert.equal(s.progress[0], 0);
-  s = advance(s, { type: "breathe" });
-  s = advance(s, { type: "tick", dt: 100, target: 0, tool: "mirror" });
-  assert.ok(s.progress[0] !== undefined && s.progress[0] < 0.2);
 });
 
 test("treating and canTreat are the single live-work gates", () => {

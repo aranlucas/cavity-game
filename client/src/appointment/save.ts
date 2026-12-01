@@ -1,15 +1,13 @@
 import { z } from "zod";
 import { getPatient, patients, steps, type Appointment } from "./rules.ts";
 
-export const SAVE_KEY = "little-smiles:clinic:v1";
+const SAVE_KEY = "little-smiles:clinic:v1";
 
 export interface SavedGame {
   version: 1;
   appointment: Appointment;
   sound: boolean;
 }
-
-type StorageAccess = Pick<Storage, "getItem" | "setItem">;
 
 const maxDayScore = patients.reduce(
   (total, patient) => total + steps.length * (100 + patient.spots.length * 50),
@@ -95,25 +93,18 @@ export function decodeSave(raw: string | null): SavedGame | null {
   }
 }
 
-export function loadGame(storage?: StorageAccess): SavedGame | null {
+export function loadGame(): SavedGame | null {
   try {
-    return decodeSave((storage ?? window.localStorage).getItem(SAVE_KEY));
+    return decodeSave(window.localStorage.getItem(SAVE_KEY));
   } catch {
     return null;
   }
 }
 
 /** Returns false for private browsing or quota failures without interrupting play. */
-export function saveGame(
-  appointment: Appointment,
-  sound: boolean,
-  storage?: StorageAccess,
-): boolean {
+export function saveGame(appointment: Appointment, sound: boolean): boolean {
   try {
-    (storage ?? window.localStorage).setItem(
-      SAVE_KEY,
-      JSON.stringify({ version: 1, appointment, sound }),
-    );
+    window.localStorage.setItem(SAVE_KEY, JSON.stringify({ version: 1, appointment, sound }));
 
     return true;
   } catch {

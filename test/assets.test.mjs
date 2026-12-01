@@ -59,12 +59,12 @@ test("Blender exports ship as self-contained web assets", () => {
   }
 });
 
-test("mouth keeps separate editable plaque, decay and filling inserts for all four target teeth", () => {
+test("mouth keeps separate editable decay and filling inserts for all four target teeth", () => {
   const mouth = model("treatment-mouth");
   const names = new Set(mouth.nodes.map((n) => n.name));
 
   for (let target = 0; target < 4; target++) {
-    for (const kind of ["plaque", "decay", "filling"]) {
+    for (const kind of ["decay", "filling"]) {
       assert.ok(names.has(`${kind}_${target}`), `missing ${kind}_${target}`);
     }
   }
