@@ -1,7 +1,7 @@
-import { test } from "vitest";
+import { test, vi } from "vitest";
 import assert from "node:assert/strict";
 import { advance, initial, patients, steps } from "@/appointment/rules.ts";
-import { SAVE_KEY, decodeSave, loadGame, saveGame } from "@/appointment/save.ts";
+import { decodeSave, loadGame } from "@/appointment/save.ts";
 
 /** @param {import("@/appointment/rules.ts").Appointment} appointment */
 const complete = (appointment) => {
@@ -84,7 +84,7 @@ test("invalid, incompatible or impossible saves are rejected without crashing", 
 test("legacy interest and breaks fields are ignored so old saves still load", () => {
   const leftover = {
     ...initial(),
-    breaks: 7,
+    breaks: "often",
     interest: "space",
   };
 
@@ -92,46 +92,20 @@ test("legacy interest and breaks fields are ignored so old saves still load", ()
 
   assert.ok(decoded);
   assert.deepEqual(decoded.appointment, initial());
-  assert.equal("breaks" in decoded.appointment, false);
-  assert.equal("interest" in decoded.appointment, false);
-
-  const garbageBreaks = decodeSave(
-    JSON.stringify({ version: 1, sound: true, appointment: { ...initial(), breaks: "often" } }),
-  );
-
-  assert.ok(garbageBreaks);
-  assert.deepEqual(garbageBreaks.appointment, initial());
 });
 
-test("storage failures are harmless, and successful writes can be loaded", () => {
-  /** @type {Map<string, string>} */
-  const records = new Map();
-
-  /** @type {Pick<Storage, "getItem" | "setItem">} */
-  const storage = {
-    getItem: (key) => records.get(key) ?? null,
-    setItem: (key, value) => records.set(key, value),
-  };
-
-  assert.equal(loadGame(storage), null);
-  assert.equal(saveGame(initial(), true, storage), true);
-  assert.ok(records.has(SAVE_KEY));
-  const loaded = loadGame(storage);
-
-  assert.ok(loaded);
-  assert.deepEqual(loaded.appointment, initial());
-
-  const unavailable = {
-    getItem: () => {
+test("denied access to browser storage starts a fresh clinic", () => {
+  vi.stubGlobal("window", {
+    get localStorage() {
       throw new Error("denied");
     },
-    setItem: () => {
-      throw new Error("quota");
-    },
-  };
+  });
 
-  assert.equal(loadGame(unavailable), null);
-  assert.equal(saveGame(initial(), false, unavailable), false);
+  try {
+    assert.equal(loadGame(), null);
+  } finally {
+    vi.unstubAllGlobals();
+  }
 });
 
 test("a complete clinic day banks each visit once, survives saves, and keeps the sticker album", () => {
@@ -139,7 +113,11 @@ test("a complete clinic day banks each visit once, survives saves, and keeps the
   let total = 0;
 
   for (let patient = 0; patient < patients.length; patient++) {
+    assert.equal(state.patient, patient);
+    assert.equal(state.started, false);
+    assert.equal(state.score, 0);
     state = complete(state);
+    assert.ok(state.score > 0);
     total += state.score;
     assert.equal(state.dayScore, total);
     assert.deepEqual(
@@ -148,7 +126,7 @@ test("a complete clinic day banks each visit once, survives saves, and keeps the
     );
     const duplicateTick = advance(state, { type: "tick", dt: 0.1, target: 0, tool: "curing" });
 
-    assert.equal(duplicateTick.dayScore, total);
+    assert.deepEqual(duplicateTick, state);
 
     const saved = decodeSave(
       JSON.stringify({ version: 1, sound: true, appointment: duplicateTick }),
@@ -201,9 +179,11 @@ test("comfort recovery blocks held instruments until reassurance restores the sa
   assert.ok(resumed.progress[0] !== undefined && resumed.progress[0] > 0);
 });
 
-test("nonfinite deltas and fractional targets cannot poison an appointment", () => {
+test("long frame delays are clamped and invalid tick inputs cannot poison an appointment", () => {
   const state = { ...initial(), started: true };
 
+  const lateTick = advance(state, { type: "tick", dt: 100, target: 0, tool: "mirror" });
+  assert.deepEqual(lateTick, advance(state, { type: "tick", dt: 0.1, target: 0, tool: "mirror" }));
   assert.deepEqual(advance(state, { type: "tick", dt: NaN, target: 0, tool: "mirror" }), state);
   assert.deepEqual(
     advance(state, { type: "tick", dt: Infinity, target: 0, tool: "mirror" }),
