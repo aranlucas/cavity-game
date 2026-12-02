@@ -1,4 +1,4 @@
-import { useEffect, useRef, type MutableRefObject } from "react";
+import { useEffect, useEffectEvent, useRef, type MutableRefObject } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import { walk } from "./navigation";
@@ -6,6 +6,7 @@ import { STATION, idlePad, type MovementPad, type ViewMode } from "./clinic-stat
 
 export function ClinicCamera({ mode, paused, pad, resetKey, onNear, onEnter }: ClinicCameraProps) {
   const { camera, gl } = useThree();
+  const enterTreatment = useEffectEvent(onEnter);
   const keys = useRef(new Set<string>());
   const look = useRef({ yaw: 0, pitch: -0.07, drag: false, x: 0, y: 0 });
   const near = useRef(false);
@@ -54,7 +55,7 @@ export function ClinicCamera({ mode, paused, pad, resetKey, onNear, onEnter }: C
       }
 
       if (e.code === "KeyE" && near.current && !e.repeat) {
-        onEnter();
+        enterTreatment();
       }
     };
 
@@ -105,7 +106,7 @@ export function ClinicCamera({ mode, paused, pad, resetKey, onNear, onEnter }: C
       window.removeEventListener("pointerup", release);
       window.removeEventListener("pointercancel", clear);
     };
-  }, [mode, paused, pad, camera, gl, onEnter]);
+  }, [mode, paused, pad, gl]);
   useFrame((_, dt) => {
     if (mode !== "room" || paused) {
       return;

@@ -24,6 +24,7 @@ import { ClinicRoom } from "./clinic";
 import { ClinicCamera } from "./clinic-camera";
 import { STATION, type MovementPad, type ViewMode } from "./clinic-state";
 import { surfaceState } from "./surface";
+import { TreatmentParticles } from "./treatment-particles";
 import { Model } from "./model";
 import { isMesh } from "./meshes";
 import { setControlsTarget } from "./camera-controls";
@@ -130,45 +131,6 @@ function Instrument({ tool, position, working }: InstrumentProps) {
         <pointLight color="#328fff" intensity={0.025} distance={6} decay={2} />
       )}
     </group>
-  );
-}
-
-function TreatmentParticles({ active, working, tool }: TreatmentParticlesProps) {
-  const ref = useRef<THREE.InstancedMesh>(null);
-  const dummy = useMemo(() => new THREE.Object3D(), []);
-  useFrame(({ clock }) => {
-    if (!ref.current) {
-      return;
-    }
-
-    ref.current.visible =
-      working && active !== null && (tool === "polisher" || tool === "excavator");
-
-    if (!ref.current.visible) {
-      return;
-    }
-
-    for (let i = 0; i < 16; i++) {
-      const life = (clock.elapsedTime * 1.8 + i / 16) % 1;
-      const angle = i * 2.399;
-      dummy.position.set(
-        Math.sin(angle) * life * 0.48,
-        life * 0.8 - life * life * 0.3,
-        Math.cos(angle) * life * 0.35,
-      );
-      dummy.scale.setScalar((1 - life) * 0.025);
-      dummy.updateMatrix();
-      ref.current.setMatrixAt(i, dummy.matrix);
-    }
-
-    ref.current.instanceMatrix.needsUpdate = true;
-  });
-
-  return (
-    <instancedMesh ref={ref} args={[undefined, undefined, 16]} frustumCulled={false}>
-      <sphereGeometry args={[1, 5, 4]} />
-      <meshBasicMaterial color={tool === "polisher" ? "#e9f6ef" : "#cdb38b"} />
-    </instancedMesh>
   );
 }
 
@@ -362,7 +324,8 @@ function TreatmentMouth({
     return location;
   }
 
-  const cursor = useRef(new THREE.Vector3(3, 3, 1));
+  const cursor = useRef(useMemo(() => new THREE.Vector3(3, 3, 1), []));
+  const local = useMemo(() => new THREE.Vector3(), []);
   const patient = getPatient(state.patient);
   const session = mode === "treatment" && treating(state, paused);
   const effective = canTreat(state, tool, working ? active : null, paused);
@@ -370,8 +333,9 @@ function TreatmentMouth({
   function aim(e: ThreeEvent<PointerEvent>) {
     // A ray can cross enamel, cavity inserts and tongue. Only the nearest surface owns this gesture.
     e.stopPropagation();
-    const local = e.point.clone().sub(STATION).divideScalar(MOUTH_SCALE);
-    cursor.current.copy(local).add(new THREE.Vector3(0, 0.06, 0));
+    local.copy(e.point).sub(STATION).divideScalar(MOUTH_SCALE);
+    cursor.current.copy(local);
+    cursor.current.y += 0.06;
 
     if (!session) {
       return;
@@ -490,9 +454,7 @@ function TreatmentMouth({
                   {done ? "✓" : i + 1}
                 </button>
               </Html>
-              {active === i && (
-                <TreatmentParticles active={active} working={effective} tool={tool} />
-              )}
+              {active === i && <TreatmentParticles tool={tool} working={effective} />}
             </group>
           );
         })}
@@ -515,12 +477,6 @@ type InstrumentProps = {
   tool: Tool;
   position: MutableRefObject<THREE.Vector3>;
   working: boolean;
-};
-
-type TreatmentParticlesProps = {
-  active: number | null;
-  working: boolean;
-  tool: Tool;
 };
 
 type AssetBoundaryProps = { children: ReactNode };

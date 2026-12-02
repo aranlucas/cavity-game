@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useReducer, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { TreatmentScene } from "./appointment/scene";
 import { ClinicHud } from "./appointment/hud";
 import { advance, canTreat, initial, steps, tools, treating, type Tool } from "./appointment/rules";
@@ -26,7 +26,7 @@ export default function App() {
   const breathRemaining = useRef(2400);
   const [view, setView] = useState<ViewMode>("room");
   const [near, setNear] = useState(false);
-  const pad = useRef(idlePad());
+  const pad = useRef(useMemo(() => idlePad(), []));
   const paused = menu || breathing;
   const seated = view === "treatment" && treating(state, paused);
   const treatingNow = canTreat(state, tool, held ? target : null, paused);
