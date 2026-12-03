@@ -174,6 +174,22 @@ function CameraReset({ resetKey, mode }: CameraResetProps) {
   return null;
 }
 
+function BrowserTestFrames() {
+  const frame = useRef(0);
+
+  // The clinic still updates on every animation frame. Give the software rasterizer
+  // fewer frames so it leaves CPU time for input, movement and treatment timers.
+  useFrame(({ gl, scene, camera }) => {
+    if (frame.current === 0) {
+      gl.render(scene, camera);
+    }
+
+    frame.current = (frame.current + 1) % 8;
+  }, 1);
+
+  return null;
+}
+
 export function TreatmentScene({
   state,
   paused,
@@ -201,6 +217,7 @@ export function TreatmentScene({
           onHold(false);
         }}
       >
+        {browserTest ? <BrowserTestFrames /> : null}
         <color attach="background" args={["#c9cdbb"]} />
         <fog attach="fog" args={["#c9cdbb", 12, 30]} />
         <ambientLight intensity={0.42} />
