@@ -31,13 +31,12 @@ Open **https://cavity-game.localhost**. Development uses [Portless](https://gith
 
 See [asset provenance and rebuilding](assets/ATTRIBUTION.md), [font provenance](client/public/fonts/README.md), and the [feature roadmap](ROADMAP.md).
 
+After installing workspace dependencies, provision the pinned Chromium for the browser suite. On Linux, run `pnpm run test:e2e:install` to install Chromium and its system libraries. On macOS or Windows, run `pnpm exec e2e-web install chromium`.
+
 ```bash
-pnpm test
-pnpm run build
-pnpm run lint
-pnpm run format:check
+pnpm run ci
 ```
 
-`pnpm run build` typechecks the client and runs the Cloudflare build and deployment dry run (`cf deploy --dry-run`); it uploads nothing. `pnpm test` includes a tooling typecheck before Vitest. [CI](.github/workflows/ci.yml) runs these checks, lint, and formatting.
+This runs the same lint, format, tooling typecheck, Vitest, Cloudflare dry run, and browser journeys as GitHub Actions. The browser runner writes its results and failure traces to `.e2e/`. The pre-push hook runs the shared `pnpm run check` command for lint, format, typechecks, Vitest, and the Cloudflare dry run. [CI workflow](.github/workflows/ci.yml)
 
 To publish, authenticate with `pnpm --filter @cavity-rush/client exec cf auth login` (or set `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` in CI), then run `pnpm run deploy`. This typechecks, builds, and publishes static assets with a single-page application fallback. [Cloudflare config](client/cloudflare.config.ts) retains the `GameRoom` deletion declaration to retire the former multiplayer namespace; preserve it when changing deployment configuration.
