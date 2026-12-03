@@ -32,15 +32,8 @@ jobs:
           cache: true
           require-lockfile: true
 
-      - parallel:
-          - name: Lint
-            run: pnpm run lint && pnpm run format:check
-
-          - name: Test
-            run: pnpm test
-
-          - name: Build
-            run: pnpm run build
+      - name: Run lint, format, tests, and dry-run build
+        run: pnpm run check
 
   e2e:
     if: ${{ github.event.pull_request.draft != true }}
@@ -56,7 +49,8 @@ jobs:
           node-version-file: .node-version
           cache: true
           require-lockfile: true
-      - run: pnpm exec e2e-web install chromium --with-deps
+      - name: Install Chromium and Linux dependencies
+        run: pnpm run test:e2e:install
       - name: Prove pause regression fails before the fix
         if: github.event_name == 'pull_request' && github.event.pull_request.number == 60
         env:
