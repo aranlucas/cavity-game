@@ -15,7 +15,7 @@
     "pretest": "pnpm run typecheck:tooling",
     "test:e2e": "e2e run",
     "test:e2e:install": "e2e-web install chromium --with-deps",
-    "check": "pnpm run \"/^(lint|format:check|test|build)$/\"",
+    "check": "pnpm --no-bail run \"/^(lint|format:check|test|build)$/\"",
     "ci": "pnpm run check && pnpm run test:e2e"
   },
   "devDependencies": {
