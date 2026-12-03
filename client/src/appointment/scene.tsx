@@ -175,16 +175,15 @@ function CameraReset({ resetKey, mode }: CameraResetProps) {
 }
 
 function BrowserTestFrames() {
-  const frame = useRef(0);
+  const nextDrawAt = useRef(0);
 
   // The clinic still updates on every animation frame. Give the software rasterizer
   // fewer frames so it leaves CPU time for input, movement and treatment timers.
   useFrame(({ gl, scene, camera }) => {
-    if (frame.current === 0) {
+    if (performance.now() >= nextDrawAt.current) {
       gl.render(scene, camera);
+      nextDrawAt.current = performance.now() + 1_000;
     }
-
-    frame.current = (frame.current + 1) % 8;
   }, 1);
 
   return null;
