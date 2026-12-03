@@ -16,6 +16,8 @@ export default {
             "@cavity-rush/client",
             "exec",
             "vite",
+            "--mode",
+            "e2e",
             "--host",
             "127.0.0.1",
             "--strictPort",

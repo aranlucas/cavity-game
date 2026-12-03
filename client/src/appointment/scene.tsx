@@ -31,6 +31,10 @@ import { setControlsTarget } from "./camera-controls";
 
 const MOUTH_SCALE = 0.045;
 
+// Headless Chromium uses CPU rendering. The browser suite exercises the scene and
+// its inputs at a smaller drawing-buffer size, including the first frame.
+const browserTest = import.meta.env.DEV && import.meta.env.MODE === "e2e";
+
 function Mouth({ state, onLoaded }: MouthProps) {
   const { scene } = useGLTF("/models/treatment-mouth.glb");
 
@@ -188,8 +192,9 @@ export function TreatmentScene({
   return (
     <AssetBoundary>
       <Canvas
-        shadows
-        dpr={[1, 1.75]}
+        shadows={!browserTest}
+        dpr={browserTest ? 0.25 : [1, 1.75]}
+        gl={browserTest ? { antialias: false } : undefined}
         camera={{ position: [2.7, 1.95, 3.8], fov: 50, near: 0.005, far: 40 }}
         onPointerMissed={() => {
           onTarget(null);
