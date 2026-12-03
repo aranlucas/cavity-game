@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { getPatient, patients, type Appointment } from "./rules";
+import { getPatient, patients, tools, type Appointment } from "./rules";
 
 type VisitOverlayProps = {
   state: Appointment;
@@ -143,7 +143,7 @@ export function PauseMenu({
             <kbd>E</kbd> Sit beside the patient chair
           </p>
           <p>
-            <kbd>1—5</kbd> Select a dental instrument
+            <kbd>1—{tools.length}</kbd> Select a dental instrument
           </p>
           <p>
             <kbd>Hold</kbd> Treat a marked tooth (or Tab + Space)
