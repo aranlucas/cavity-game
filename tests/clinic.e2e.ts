@@ -1,5 +1,6 @@
 import { test } from "@e2e-dev/web";
 import { expect } from "e2e";
+import { decodeSave } from "../client/src/appointment/save";
 
 test("treat a visit, bank a sticker, meet Leo and restore the saved visit", async ({
   app,
@@ -10,30 +11,37 @@ test("treat a visit, bank a sticker, meet Leo and restore the saved visit", asyn
   await browser.setViewport({ width: 550, height: 900 });
   await app.open("/");
   await expect(screen.getByRole("button", "Approach the patient chair")).toBeVisible();
-  // Software CI validates gameplay, not shadow quality. Keep the real scene and
-  // camera, but reduce raster work so frame-clamped walking can make progress.
-  const reduceRasterWork = () =>
-    browser.evaluate(`async () => {
-    const { _roots } = await import('/node_modules/.vite/deps/@react-three_fiber.js');
-    const { gl } = _roots.get(document.querySelector('canvas')).store.getState();
-    gl.shadowMap.enabled = false;
-    gl.setPixelRatio(0.5);
-  }`);
-  await reduceRasterWork();
-  // Walk around the chair's left edge, then strafe back toward it. Continuing
-  // forward alone walks away from the station after sliding past the chair.
-  const forward = screen.getByRole("button", "Move forward");
-  await forward.longPress({ duration: 10_000 });
-  await forward.longPress({ duration: 10_000 });
+  // Strafe toward the aisle, then use the movement pad until the chair is in reach.
   await browser.keyboard.down("d");
+
   try {
-    await expect(screen.getByRole("button", /Begin treatment/)).toBeEnabled({ timeout: 180_000 });
+    await expect
+      .poll(
+        () =>
+          browser.evaluate<number>(`async () => {
+            const { _roots } = await import('/node_modules/.vite/deps/@react-three_fiber.js');
+            return _roots.get(document.querySelector('canvas')).store.getState().camera.position.x;
+          }`),
+        { intervals: [50], timeout: 20_000 },
+      )
+      .toBeGreaterThan(3);
   } finally {
     await browser.keyboard.up("d");
   }
-  await screen.getByRole("button", /Begin treatment/).tap();
+
+  const entry = screen.getByRole("button", /Begin treatment/);
+  await screen.getByRole("button", "Move forward").hover();
+  await browser.mouse.down();
+
+  try {
+    await expect(entry).toBeEnabled({ timeout: 180_000 });
+  } finally {
+    await browser.mouse.up();
+  }
+
+  await entry.tap();
   await browser.setViewport({ width: 960, height: 720 });
-  await reduceRasterWork();
+
   const stages = [
     ["Dental mirror", "Look closely", "A fresh start"],
     ["Polisher", "A fresh start", "Gentle little passes"],
@@ -41,44 +49,54 @@ test("treat a visit, bank a sticker, meet Leo and restore the saved visit", asyn
     ["Composite", "Make it whole", "The finishing glow"],
     ["Curing light", "The finishing glow", "One happier smile."],
   ];
-  for (const [instrument, current, next] of stages) {
+
+  const treatStage = async ([instrument, current, next]: string[]) => {
     await expect(screen.getByRole("heading", current)).toBeVisible();
     await screen.getByRole("button", instrument, { exact: true }).tap();
     const first = screen.getByRole("button", "Treat spot 1");
     await first.focus();
     await browser.keyboard.down("Space");
+
     try {
       await expect(first).toBeDisabled({ timeout: 120_000 });
     } finally {
       await browser.keyboard.up("Space");
     }
+
     const second = screen.getByRole("button", "Treat spot 2");
     await second.focus();
     await browser.keyboard.down("Space");
+
     try {
       await expect(screen.getByRole("heading", next)).toBeVisible({ timeout: 120_000 });
     } finally {
       await browser.keyboard.up("Space");
     }
+  };
+
+  for (const stage of stages) {
+    // oxlint-disable-next-line no-await-in-loop -- each stage unlocks the next one
+    await treatStage(stage);
   }
+
   await expect(screen.getByText("Mia earned the Cosmic explorer sticker.")).toBeVisible();
   await screen.getByRole("button", /Meet your next patient/).tap();
   await expect(screen.getByRole("heading", /^Leo/, { level: 1 })).toBeVisible();
   await screen.getByRole("button", "Pause and controls").tap();
   await screen.getByRole("button", "Sound on").tap();
   await expect
-    .poll(() =>
-      browser.evaluate(() => {
-        const saved = JSON.parse(localStorage.getItem("little-smiles:clinic:v1") ?? "null");
-        return (
-          saved && {
-            patient: saved.appointment.patient,
-            stickers: saved.appointment.stickers,
-            sound: saved.sound,
-          }
-        );
-      }),
-    )
+    .poll(async () => {
+      const raw = await browser.evaluate(() => localStorage.getItem("little-smiles:clinic:v1"));
+      const saved = decodeSave(raw);
+
+      return (
+        saved && {
+          patient: saved.appointment.patient,
+          stickers: saved.appointment.stickers,
+          sound: saved.sound,
+        }
+      );
+    })
     .toEqual({ patient: 1, stickers: [0], sound: false });
   await browser.reload();
   await expect(screen.getByRole("heading", /^Leo/, { level: 1 })).toBeVisible();
@@ -96,7 +114,9 @@ test("corrupt saves and denied writes leave the menu usable and report unsaved p
   screen,
 }) => {
   await browser.addInitScript(() => {
-    if (location.origin !== "http://127.0.0.1:5173") return;
+    if (location.origin !== "http://127.0.0.1:5173") {
+      return;
+    }
     localStorage.setItem("little-smiles:clinic:v1", "{broken");
     Storage.prototype.setItem = () => {
       throw new DOMException("Test quota", "QuotaExceededError");
