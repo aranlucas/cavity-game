@@ -40,6 +40,9 @@ test("treat a visit, bank a sticker, meet Leo and restore the saved visit", asyn
   }
 
   await entry.tap();
+  await browser.keyboard.press("3");
+  await screen.getByRole("button", "Switch to Mirror", { exact: true }).tap();
+  await expect(screen.getByText(/Hold spot 1 or 2 to inspect/)).toBeVisible();
   await browser.setViewport({ width: 960, height: 720 });
 
   const stages = [
@@ -61,6 +64,13 @@ test("treat a visit, bank a sticker, meet Leo and restore the saved visit", asyn
       await expect(first).toBeDisabled({ timeout: 120_000 });
     } finally {
       await browser.keyboard.up("Space");
+    }
+
+    if (instrument === "Dental mirror") {
+      await screen.getByRole("button", "Curing light", { exact: true }).tap();
+      await screen.getByRole("button", "Switch to Dental mirror", { exact: true }).tap();
+      await expect(first).toBeDisabled();
+      await expect(screen.getByText(/Hold spot 2 to inspect/)).toBeVisible();
     }
 
     const second = screen.getByRole("button", "Treat spot 2");
@@ -117,6 +127,7 @@ test("corrupt saves and denied writes leave the menu usable and report unsaved p
     if (location.origin !== "http://127.0.0.1:5173") {
       return;
     }
+
     localStorage.setItem("little-smiles:clinic:v1", "{broken");
     Storage.prototype.setItem = () => {
       throw new DOMException("Test quota", "QuotaExceededError");

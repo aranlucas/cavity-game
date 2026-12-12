@@ -358,14 +358,23 @@ kbd {
   border: 0;
   color: #a9ba9a;
 }
+.tool:has(> i) {
+  border-color: var(--cream);
+  color: var(--cream);
+}
 .tool > i {
   position: absolute;
-  right: 8px;
-  top: 8px;
-  width: 4px;
-  height: 4px;
+  left: 50%;
+  top: -7px;
+  transform: translateX(-50%);
+  width: 17px;
+  line-height: 17px;
   border-radius: 50%;
-  background: #d5db9e;
+  background: var(--cream);
+  color: var(--ink);
+  font-size: 13px;
+  font-style: normal;
+  font-weight: 700;
 }
 .treatment-hint {
   position: absolute;
@@ -373,12 +382,22 @@ kbd {
   left: 50%;
   transform: translateX(-50%);
   font-size: 12px;
-  background: var(--glass);
-  border-radius: 20px;
-  padding: 9px 18px;
   white-space: nowrap;
   color: #e0e7d5;
   pointer-events: none;
+}
+.treatment-hint > span {
+  display: block;
+  background: var(--glass);
+  border-radius: 20px;
+  padding: 9px 18px;
+}
+.treatment-hint button {
+  min-height: 44px;
+  padding: 8px 18px;
+  border-radius: 22px;
+  font-size: 14px;
+  pointer-events: auto;
 }
 .visit-progress {
   position: absolute;
@@ -824,7 +843,7 @@ h1 small,
 .tool > span {
   line-height: 1.25;
 }
-.tool .compact-label {
+.compact-label {
   display: none;
 }
 .movement-pad {
@@ -861,11 +880,11 @@ h1 small,
     min-width: 0;
     height: 94px;
   }
-  .tool .full-label {
+  .full-label {
     display: none;
   }
-  .tool .compact-label {
-    display: block;
+  .compact-label {
+    display: inline;
   }
   .treatment-hint {
     bottom: 136px;
