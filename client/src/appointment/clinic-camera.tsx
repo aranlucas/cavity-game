@@ -8,7 +8,7 @@ export function ClinicCamera({ mode, paused, pad, resetKey, onNear, onEnter }: C
   const { camera, gl } = useThree();
   const enterTreatment = useEffectEvent(onEnter);
   const keys = useRef(new Set<string>());
-  const look = useRef({ yaw: 0, pitch: -0.07, drag: false, x: 0, y: 0 });
+  const look = useRef({ yaw: 0, pitch: -0.07 });
   const near = useRef(false);
   useEffect(() => {
     if (mode !== "room") {
@@ -21,9 +21,11 @@ export function ClinicCamera({ mode, paused, pad, resetKey, onNear, onEnter }: C
     camera.rotation.set(look.current.pitch, look.current.yaw, 0, "YXZ");
   }, [mode, resetKey, camera]);
   useEffect(() => {
+    let drag: CameraDrag | null = null;
+
     const clear = () => {
       keys.current.clear();
-      look.current.drag = false;
+      drag = null;
       Object.assign(pad.current, idlePad());
     };
 
@@ -62,39 +64,40 @@ export function ClinicCamera({ mode, paused, pad, resetKey, onNear, onEnter }: C
     const up = (e: KeyboardEvent) => keys.current.delete(e.code);
 
     const pointerDown = (e: PointerEvent) => {
-      if (e.button !== 0) {
+      if (e.button !== 0 || drag) {
         return;
       }
 
-      look.current.drag = true;
-      look.current.x = e.clientX;
-      look.current.y = e.clientY;
+      drag = { pointerId: e.pointerId, x: e.clientX, y: e.clientY };
     };
 
     const pointerMove = (e: PointerEvent) => {
       const l = look.current;
 
-      if (!l.drag) {
+      if (drag?.pointerId !== e.pointerId) {
         return;
       }
 
-      l.yaw -= (e.clientX - l.x) * 0.003;
-      l.pitch = THREE.MathUtils.clamp(l.pitch - (e.clientY - l.y) * 0.003, -0.8, 0.65);
-      l.x = e.clientX;
-      l.y = e.clientY;
+      l.yaw -= (e.clientX - drag.x) * 0.003;
+      l.pitch = THREE.MathUtils.clamp(l.pitch - (e.clientY - drag.y) * 0.003, -0.8, 0.65);
+      drag.x = e.clientX;
+      drag.y = e.clientY;
     };
 
-    const release = () => {
-      look.current.drag = false;
+    const release = (e: PointerEvent) => {
+      if (drag?.pointerId === e.pointerId) {
+        drag = null;
+      }
     };
 
     window.addEventListener("keydown", down);
     window.addEventListener("keyup", up);
     window.addEventListener("blur", clear);
     gl.domElement.addEventListener("pointerdown", pointerDown);
+    gl.domElement.addEventListener("lostpointercapture", release);
     window.addEventListener("pointermove", pointerMove);
     window.addEventListener("pointerup", release);
-    window.addEventListener("pointercancel", clear);
+    window.addEventListener("pointercancel", release);
 
     return () => {
       clear();
@@ -102,9 +105,10 @@ export function ClinicCamera({ mode, paused, pad, resetKey, onNear, onEnter }: C
       window.removeEventListener("keyup", up);
       window.removeEventListener("blur", clear);
       gl.domElement.removeEventListener("pointerdown", pointerDown);
+      gl.domElement.removeEventListener("lostpointercapture", release);
       window.removeEventListener("pointermove", pointerMove);
       window.removeEventListener("pointerup", release);
-      window.removeEventListener("pointercancel", clear);
+      window.removeEventListener("pointercancel", release);
     };
   }, [mode, paused, pad, gl]);
   useFrame((_, dt) => {
@@ -137,6 +141,8 @@ export function ClinicCamera({ mode, paused, pad, resetKey, onNear, onEnter }: C
 
   return null;
 }
+
+type CameraDrag = { pointerId: number; x: number; y: number };
 
 type ClinicCameraProps = {
   mode: ViewMode;
