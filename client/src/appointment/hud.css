@@ -79,9 +79,6 @@
   overflow-y: auto;
 }
 @media (max-width: 550px) {
-  .view-treatment .objective-hud {
-    top: 224px;
-  }
   .results {
     gap: 24px;
   }
