@@ -358,14 +358,23 @@ kbd {
   border: 0;
   color: #a9ba9a;
 }
+.tool:has(> i) {
+  border-color: var(--cream);
+  color: var(--cream);
+}
 .tool > i {
   position: absolute;
-  right: 8px;
-  top: 8px;
-  width: 4px;
-  height: 4px;
+  left: 50%;
+  top: -7px;
+  transform: translateX(-50%);
+  width: 17px;
+  line-height: 17px;
   border-radius: 50%;
-  background: #d5db9e;
+  background: var(--cream);
+  color: var(--ink);
+  font-size: 13px;
+  font-style: normal;
+  font-weight: 700;
 }
 .treatment-hint {
   position: absolute;
@@ -373,12 +382,22 @@ kbd {
   left: 50%;
   transform: translateX(-50%);
   font-size: 12px;
-  background: var(--glass);
-  border-radius: 20px;
-  padding: 9px 18px;
   white-space: nowrap;
   color: #e0e7d5;
   pointer-events: none;
+}
+.treatment-hint > span {
+  display: block;
+  background: var(--glass);
+  border-radius: 20px;
+  padding: 9px 18px;
+}
+.treatment-hint button {
+  min-height: 44px;
+  padding: 8px 18px;
+  border-radius: 22px;
+  font-size: 14px;
+  pointer-events: auto;
 }
 .visit-progress {
   position: absolute;
@@ -724,20 +743,29 @@ button:hover:not(:disabled) {
     max-width: 92vw;
   }
   .heat-hud {
-    top: 151px;
-    width: 126px;
-    font-size: 9px;
+    top: 168px;
+    right: 12px;
+    width: min(126px, calc(100vw - 234px));
+    padding: 9px;
   }
   .objective-hud {
-    top: 192px;
-    width: 100%;
+    top: auto;
+    bottom: 196px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
     pointer-events: none;
   }
   .objective-hud h2 {
-    font-size: 19px;
+    font-size: 14px;
+    margin: 0;
+  }
+  .stage-dots {
+    display: none;
   }
   .camera-reset {
-    top: 95px;
+    top: 116px;
+    right: 12px;
   }
   .game-overlay h2 {
     font-size: 29px;
@@ -824,7 +852,7 @@ h1 small,
 .tool > span {
   line-height: 1.25;
 }
-.tool .compact-label {
+.compact-label {
   display: none;
 }
 .movement-pad {
@@ -853,19 +881,16 @@ h1 small,
     width: 44px;
     height: 44px;
   }
-  .view-treatment .objective-hud {
-    top: 270px;
-  }
   .tool {
     width: clamp(52px, 17vw, 72px);
     min-width: 0;
     height: 94px;
   }
-  .tool .full-label {
+  .full-label {
     display: none;
   }
-  .tool .compact-label {
-    display: block;
+  .compact-label {
+    display: inline;
   }
   .treatment-hint {
     bottom: 136px;

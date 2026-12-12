@@ -20,6 +20,16 @@ const compactLabels = {
 } satisfies Record<Tool, string>;
 
 const padOrder: MoveDir[] = ["forward", "left", "back", "right"];
+const spotList = new Intl.ListFormat("en", { type: "disjunction" });
+
+function ToolLabel({ tool }: ToolLabelProps) {
+  return (
+    <>
+      <span className="full-label">{labels[tool]}</span>
+      <span className="compact-label">{compactLabels[tool]}</span>
+    </>
+  );
+}
 
 function ToolIcon({ index }: ToolIconProps) {
   return (
@@ -60,6 +70,9 @@ function TreatmentHud({
 }: Pick<ClinicHudProps, "state" | "tool" | "onTool" | "onResetCamera">) {
   const patient = getPatient(state.patient);
   const step = getStep(state.step);
+  const resting = state.recovering || state.comfort <= 15;
+  const needsTool = !resting && !state.cooldown && tool !== step.tool;
+  const remaining = state.progress.flatMap((progress, i) => (progress < 1 ? [String(i + 1)] : []));
 
   const progress = Math.round(
     ((state.step + state.progress.reduce((a, b) => a + b, 0) / state.progress.length) /
@@ -97,14 +110,21 @@ function TreatmentHud({
           </div>
         </div>
       )}
-      <div className="treatment-hint">
-        {state.recovering || state.comfort <= 15
-          ? `Tools are resting. Reassure ${patient.name} to restore comfort.`
-          : tool !== step.tool
-            ? `Select ${labels[step.tool].toLowerCase()}`
-            : state.cooldown
-              ? "Release and let the bur cool"
-              : step.hint}
+      <div className="treatment-hint" role="status">
+        {needsTool ? (
+          <button type="button" className="primary" onClick={() => onTool(step.tool)}>
+            <kbd aria-hidden="true">{tools.indexOf(step.tool) + 1}</kbd>
+            Switch to <ToolLabel tool={step.tool} />
+          </button>
+        ) : (
+          <span>
+            {resting
+              ? `Tools are resting. Reassure ${patient.name} to restore comfort.`
+              : state.cooldown
+                ? "Release and let the bur cool."
+                : step.hint(spotList.format(remaining))}
+          </span>
+        )}
       </div>
       <nav className="toolbelt" aria-label="Dental instruments">
         {tools.map((t, i) => (
@@ -114,15 +134,13 @@ function TreatmentHud({
             className={`tool ${tool === t ? "selected" : ""}`}
             aria-label={labels[t]}
             aria-pressed={tool === t}
+            aria-keyshortcuts={String(i + 1)}
             onClick={() => onTool(t)}
           >
             <kbd>{i + 1}</kbd>
             <ToolIcon index={i} />
-            <span className="full-label">{labels[t]}</span>
-            <span className="compact-label" aria-hidden="true">
-              {compactLabels[t]}
-            </span>
-            {step.tool === t && <i />}
+            <ToolLabel tool={t} />
+            {needsTool && step.tool === t && <i aria-hidden="true">↓</i>}
           </button>
         ))}
       </nav>
@@ -340,6 +358,8 @@ export function ClinicHud({
 }
 
 type ToolIconProps = { index: number };
+
+type ToolLabelProps = { tool: Tool };
 
 type ClinicHudProps = PauseMenuProps & {
   view: ViewMode;
