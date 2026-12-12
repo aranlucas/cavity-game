@@ -330,7 +330,7 @@ export function ClinicHud({
           <kbd>Esc</kbd>
         </button>
       </div>
-      {view === "room" && !menu && (
+      {view === "room" && !menu && !complete && (
         <RoomControls state={state} ready={ready} near={near} pad={pad} onEnter={onEnter} />
       )}
       {view === "treatment" && !complete && (

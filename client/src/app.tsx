@@ -27,7 +27,7 @@ export default function App() {
   const [view, setView] = useState<ViewMode>("room");
   const [near, setNear] = useState(false);
   const pad = useRef(useMemo(() => idlePad(), []));
-  const paused = menu || breathing;
+  const paused = menu || breathing || state.step >= steps.length;
   const seated = view === "treatment" && treating(state, paused);
   const treatingNow = canTreat(state, tool, held ? target : null, paused);
   const chime = useClinicSound(sound, treatingNow, tool);

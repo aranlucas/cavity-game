@@ -1,5 +1,6 @@
 import { test } from "@e2e-dev/web";
 import { expect } from "e2e";
+import { initial, steps } from "../client/src/appointment/rules";
 import { decodeSave } from "../client/src/appointment/save";
 
 test("treat a visit, bank a sticker, meet Leo and restore the saved visit", async ({
@@ -143,4 +144,55 @@ test("corrupt saves and denied writes leave the menu usable and report unsaved p
   await expect(screen.getByRole("button", "Sound off")).toBeVisible();
   await screen.getByRole("button", "Back to the clinic", { exact: false }).tap();
   await expect(screen.getByRole("dialog")).toBeHidden();
+});
+
+test("restored final reward keeps room controls inactive until the next day", async ({
+  app,
+  browser,
+  screen,
+}) => {
+  await browser.addInitScript(
+    (save) => {
+      if (
+        location.origin === "http://127.0.0.1:5173" &&
+        !localStorage.getItem("little-smiles:clinic:v1")
+      ) {
+        localStorage.setItem("little-smiles:clinic:v1", save);
+      }
+    },
+    JSON.stringify({
+      version: 1,
+      sound: false,
+      appointment: {
+        ...initial(2),
+        started: true,
+        step: steps.length,
+        stickers: [0, 1, 2],
+        score: 1200,
+        dayScore: 3300,
+      },
+    }),
+  );
+  await app.open("/");
+  const replay = screen.getByRole("button", /Start a new clinic day/);
+  await expect(replay).toBeVisible();
+  await expect(screen.getByText("Return to the patient chair to continue treatment.")).toBeHidden();
+  await browser.setViewport({ width: 550, height: 900 });
+  await expect(screen.getByRole("group", "Movement controls")).toBeHidden();
+  await replay.focus();
+  await browser.keyboard.down("Enter");
+  await browser.keyboard.down("Enter");
+  await browser.keyboard.up("Enter");
+  await expect(screen.getByRole("group", "Movement controls")).toBeVisible();
+  await expect(screen.getByText("Mia is waiting for you.")).toBeVisible();
+  await expect(screen.getByText("Day 2", { exact: true })).toBeVisible();
+  await expect(screen.getByText("0 care points", { exact: true })).toBeVisible();
+  await expect(replay).toBeHidden();
+  await expect
+    .poll(async () => {
+      const raw = await browser.evaluate(() => localStorage.getItem("little-smiles:clinic:v1"));
+
+      return decodeSave(raw)?.appointment;
+    })
+    .toEqual({ ...initial(), day: 2, stickers: [0, 1, 2] });
 });
