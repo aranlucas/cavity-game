@@ -21,12 +21,12 @@ updates:
     multi-ecosystem-group: weekly-dependencies
   - package-ecosystem: npm
     directory: /
-    # React Three Fiber 9.7 requires React versions below 19.3.
+    # React Three Fiber 9.8 requires React versions below 19.4.
     ignore:
       - dependency-name: react
-        versions: [">=19.3"]
+        versions: [">=19.4"]
       - dependency-name: react-dom
-        versions: [">=19.3"]
+        versions: [">=19.4"]
     schedule:
       interval: weekly
       day: thursday

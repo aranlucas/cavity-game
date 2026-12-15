@@ -37,6 +37,24 @@ test("bur overheats, locks treatment, and recovers after release", () => {
   assert.equal(s.heat, 0);
 });
 
+test("idle treatment ticks keep the same state once heat and comfort settle", () => {
+  // useReducer re-renders the clinic unless the reducer returns the identical state object.
+  const settled = { ...initial(), started: true };
+  assert.equal(tick(settled, "mirror", null), settled);
+  assert.equal(tick(settled, "curing", 0), settled);
+
+  const cooling = { ...settled, heat: 40, comfort: 90 };
+  const cooled = tick(cooling, "mirror", null);
+  assert.notEqual(cooled, cooling);
+  assert.ok(cooled.heat < cooling.heat);
+  assert.equal(cooled.progress, cooling.progress);
+
+  const rested = tick(cooling, "mirror", null, 400);
+  assert.equal(rested.heat, 0);
+  assert.equal(rested.comfort, 100);
+  assert.equal(tick(rested, "mirror", null), rested);
+});
+
 test("breathing restores comfort and clears heat without changing treatment progress", () => {
   let s = { ...initial(), started: true, comfort: 30, heat: 85 };
   const p = [...s.progress];

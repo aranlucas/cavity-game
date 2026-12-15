@@ -204,13 +204,18 @@ export function advance(s: Appointment, a: Action): Appointment {
   );
 
   const recovering = comfort <= 15 || ((s.comfort <= 15 || s.recovering) && comfort < 35);
-  const progress = [...s.progress];
+  let progress = s.progress;
 
   const target = a.target;
   const currentProgress = target === null ? undefined : progress[target];
 
   if (operating && !cooldown && !recovering && target !== null && currentProgress !== undefined) {
-    progress[target] = Math.min(1, currentProgress + dt / getStep(s.step).duration);
+    const nextProgress = Math.min(1, currentProgress + dt / getStep(s.step).duration);
+
+    if (nextProgress !== currentProgress) {
+      progress = [...s.progress];
+      progress[target] = nextProgress;
+    }
   }
 
   if (progress.every((p) => p >= 1)) {
@@ -230,6 +235,18 @@ export function advance(s: Appointment, a: Action): Appointment {
       stickers:
         complete && !s.stickers.includes(s.patient) ? [...s.stickers, s.patient] : s.stickers,
     };
+  }
+
+  // The clinic ticks every 50 ms while seated. Returning the same object when
+  // nothing moved lets useReducer skip re-rendering an idle treatment view.
+  if (
+    progress === s.progress &&
+    comfort === s.comfort &&
+    heat === s.heat &&
+    cooldown === s.cooldown &&
+    recovering === s.recovering
+  ) {
+    return s;
   }
 
   return { ...s, progress, comfort, heat, cooldown, recovering };

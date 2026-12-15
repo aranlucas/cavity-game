@@ -43,47 +43,39 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-          fetch-depth: 0
       - uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1
         with:
           node-version-file: .node-version
           cache: true
           require-lockfile: true
-      - name: Install Chromium and Linux dependencies
-        run: pnpm run test:e2e:install
-      - name: Prove pause regression fails before the fix
-        if: github.event_name == 'pull_request' && github.event.pull_request.number == 60
-        env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+      - name: Install headless Chromium
+        shell: bash
         run: |
-          cp client/src/app.tsx /tmp/fixed-app.tsx
-          trap 'cp /tmp/fixed-app.tsx client/src/app.tsx' EXIT
-          git show "$BASE_SHA:client/src/app.tsx" > client/src/app.tsx
-          set +e
-          pnpm exec e2e run tests/pause.e2e.ts
-          result=$?
-          set -e
-          test "$result" -eq 1
-          node --input-type=module <<'JS'
-          import fs from 'node:fs';
-          import assert from 'node:assert/strict';
-          const report = JSON.parse(fs.readFileSync('.e2e/report.json', 'utf8'));
-          const results = report.run.results.filter(r => r.selected);
-          assert.equal(results.length, 1);
-          const attempt = results[0].attempts.at(-1);
-          assert.equal(attempt.error.code, 'ASSERTION_FAILED');
-          assert.equal(attempt.error.source.line, 11, 'failure must be the dialog assertion after repeat');
-          JS
-          cp -r .e2e /tmp/pause-before-fix
+          # Use e2e-web's Playwright version. Its wrapper does not expose --only-shell.
+          playwright_package=$(node -p 'require("node:module").createRequire(require.resolve("@e2e-dev/web")).resolve("playwright-core/package.json")')
+          playwright_cli="$(dirname "$playwright_package")/cli.js"
+          node "$playwright_cli" install chromium --only-shell
+
+          # Install Linux packages only when the runner image lacks a library the shell links.
+          shopt -s nullglob
+          shells=("$PLAYWRIGHT_BROWSERS_PATH"/chromium_headless_shell-*/chrome-headless-shell-linux*/chrome-headless-shell)
+          test "${#shells[@]}" -eq 1
+          libraries=$(ldd "${shells[0]}" 2>&1)
+          if [[ "$libraries" == *"not found"* ]]; then
+            printf '%s\n' "$libraries"
+            node "$playwright_cli" install-deps chromium
+          fi
+        env:
+          PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/cavity-game-browser
       - name: Run deterministic clinic journeys
         run: pnpm run test:e2e
+        env:
+          PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/cavity-game-browser
       - name: Upload browser evidence
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: clinic-e2e
           include-hidden-files: true
-          path: |
-            .e2e/
-            /tmp/pause-before-fix/
+          path: .e2e/
           retention-days: 7
