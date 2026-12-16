@@ -52,6 +52,7 @@ minimumReleaseAgeExclude:
   - oxlint@1.88.0
 
 overrides:
+  "ws@>=8.0.0 <8.23.2": "^8.23.2"
   sharp: 0.35.5
 
 minimumReleaseAge: 0
