@@ -13,5 +13,11 @@
       "@test/*": ["./test/*"]
     }
   },
-  "include": ["oxfmt.config.ts", "vitest.config.mts", "test/**/*.mjs"]
+  "include": [
+    "oxfmt.config.ts",
+    "vitest.config.mts",
+    "test/**/*.mjs",
+    "e2e.config.ts",
+    "tests/**/*.e2e.ts"
+  ]
 }

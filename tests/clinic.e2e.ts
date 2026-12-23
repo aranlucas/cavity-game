@@ -3,6 +3,8 @@ import { expect } from "e2e";
 import { initial, steps } from "../client/src/appointment/rules";
 import { decodeSave } from "../client/src/appointment/save";
 
+type Stage = [instrument: string, current: string, next: string];
+
 test("treat a visit, bank a sticker, meet Leo and restore the saved visit", async ({
   app,
   browser,
@@ -46,7 +48,7 @@ test("treat a visit, bank a sticker, meet Leo and restore the saved visit", asyn
   await expect(screen.getByText(/Hold spot 1 or 2 to inspect/)).toBeVisible();
   await browser.setViewport({ width: 960, height: 720 });
 
-  const stages = [
+  const stages: Stage[] = [
     ["Dental mirror", "Look closely", "A fresh start"],
     ["Polisher", "A fresh start", "Gentle little passes"],
     ["Precision bur", "Gentle little passes", "Make it whole"],
@@ -54,7 +56,7 @@ test("treat a visit, bank a sticker, meet Leo and restore the saved visit", asyn
     ["Curing light", "The finishing glow", "One happier smile."],
   ];
 
-  const treatStage = async ([instrument, current, next]: string[]) => {
+  const treatStage = async ([instrument, current, next]: Stage) => {
     await expect(screen.getByRole("heading", current)).toBeVisible();
     await screen.getByRole("button", instrument, { exact: true }).tap();
     const first = screen.getByRole("button", "Treat spot 1");
