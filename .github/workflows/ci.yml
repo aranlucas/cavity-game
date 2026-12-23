@@ -30,6 +30,7 @@ jobs:
         with:
           node-version-file: .node-version
           cache: true
+          save-cache: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
           require-lockfile: true
 
       - name: Run lint, format, tests, and dry-run build
@@ -47,6 +48,7 @@ jobs:
         with:
           node-version-file: .node-version
           cache: true
+          save-cache: false
           require-lockfile: true
       - name: Install headless Chromium
         shell: bash
