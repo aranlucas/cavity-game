@@ -32,7 +32,10 @@ export function useClinicSound(enabled: boolean, working: boolean, tool: Tool) {
   }, [enabled]);
   useEffect(
     () => () => {
-      void context.current?.close().catch(() => {});
+      if (context.current) {
+        void context.current.close().catch(() => {});
+      }
+
       context.current = null;
     },
     [],
