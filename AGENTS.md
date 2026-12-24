@@ -1,27 +1,11 @@
-## Scripts: native first
+# Agent guide
 
-Before adding a script file (`scripts/`, `bin/`, `tools/`, root `*.sh|*.py|*.mjs`) or a package script that runs one, take the first rung that works:
+- Verify with `pnpm run ci`. Install Chromium once with `pnpm exec e2e-web install chromium`. Failure traces are in `.e2e/`.
+- Keep the `GameRoom` deletion declaration in `client/cloudflare.config.ts` when changing deployment configuration; it retires the former multiplayer namespace.
 
-1. A flag or subcommand of a tool the repo already uses (`<tool> --help`).
-2. Declarative config for that tool (`client/cloudflare.config.ts`, `client/vite.config.ts`, `client/tsconfig.json`, `oxfmt.config.ts`, `pnpm-workspace.yaml`, `vitest.config.mts`).
-3. A maintained plugin for that tool.
-4. A one-line package.json script that calls a native command.
-5. A test in the existing runner (Vitest), for anything that asserts.
-6. A custom script, only for behavior specific to this repo. Its first comment names the native rung it couldn't use and why. It has a test in the existing runner, and the PR that adds it quotes that comment.
+## Conventions
 
-## Code: libraries first
-
-Before hand-writing general-purpose code, use a well-maintained library: actively released, widely adopted, typed, and a fit for this stack. Reach for one already in the dependencies first. Write custom code for domain logic and for the glue no library covers. A PR that adds a dependency says why it was picked; a PR that hand-writes something a library covers names the library and why it didn't fit.
-
-- React 3D rendering and frame updates → @react-three/fiber.
-- Scene helpers, camera controls, and GLTF loading → @react-three/drei.
-- Saved-game and camera input validation → zod.
-
-## Tests
-
-- Before adding a test, name the specific behavior, a credible mistake the test catches, and an independently justified expected result.
-- Prefer small, fast, reliable tests whose failures identify the broken behavior. Use integration or end-to-end tests for interactions isolated tests cannot establish.
-- Do not reproduce implementation logic in assertions or mocks.
-- Protect observable contracts. Keep tests valid through behavior-preserving refactors.
-- Distinguish temporary development scaffolding from checks worth maintaining.
+- Before adding a script, try an existing tool's flags, declarative config, a maintained plugin, then a one-line package.json script. Put assertions in Vitest. A custom script needs a Vitest test and a first comment naming the native option it couldn't use and why; quote it in the PR.
+- Before hand-writing general-purpose code, use a maintained, widely adopted, typed library, existing dependencies first. The PR says why a dependency was picked, or why a library didn't fit. Use @react-three/fiber for rendering and frame updates, @react-three/drei for scene helpers and GLTF loading, and zod for saved-game and camera input.
+- Before adding a test, name the behavior, a credible mistake it catches, and an independently justified expected result. Do not reproduce implementation logic in assertions or mocks. Protect observable contracts.
 - Never delete or weaken a failing test just to make the suite pass.
