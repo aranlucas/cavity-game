@@ -41,7 +41,7 @@ sh scripts/optimize-models.sh
 
 Use your Blender executable path on other systems. The builders overwrite their `.blend` sources and preview renders under `assets/`, and export self-contained GLBs to `client/public/models`. Both accept arguments after `--`: `--output-dir /path/to/models` changes the GLB destination and `--skip-preview` skips rendering. The `.blend` sources still save under `assets/`.
 
-The optimization script uses `pnpm dlx @gltf-transform/cli@4.5.0` and replaces the three default GLB exports with Meshopt-compressed versions. It preserves node names, material names, and repair-insert pivots required by gameplay. If you export elsewhere, the script still operates on `client/public/models`.
+The optimization script uses `pnpm dlx @gltf-transform/cli@4.5.1` and replaces the three default GLB exports with Meshopt-compressed versions. It preserves node names, material names, and repair-insert pivots required by gameplay. If you export elsewhere, the script still operates on `client/public/models`.
 
 For the original teaching-cast pipeline, `scripts/process-scan.py` must precede `scripts/build-instruments.py` in the same Blender document; the latter expects the scan scene and object to exist. The later gumline stencil script expects the `NIH_Dental_Arch` object. These scripts are separate from the patient/equipment rebuild above.
 
