@@ -1,4 +1,5 @@
 import type { MutableRefObject } from "react";
+import { invalidate } from "@react-three/fiber";
 import { PauseMenu, VisitReward, type PauseMenuProps } from "./visit-overlays";
 import { type MovementPad, type MoveDir, type ViewMode } from "./clinic-state";
 import { getPatient, getStep, patients, steps, tools, type Tool } from "./rules";
@@ -197,6 +198,7 @@ function RoomControls({
             onPointerDown={(e) => {
               e.currentTarget.setPointerCapture(e.pointerId);
               pad.current[direction] = true;
+              invalidate();
             }}
             onPointerUp={() => (pad.current[direction] = false)}
             onPointerCancel={() => (pad.current[direction] = false)}

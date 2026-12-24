@@ -5,11 +5,12 @@ import { walk } from "./navigation";
 import { STATION, idlePad, type MovementPad, type ViewMode } from "./clinic-state";
 
 export function ClinicCamera({ mode, paused, pad, resetKey, onNear, onEnter }: ClinicCameraProps) {
-  const { camera, gl } = useThree();
+  const { camera, gl, invalidate } = useThree();
   const enterTreatment = useEffectEvent(onEnter);
   const keys = useRef(new Set<string>());
   const look = useRef({ yaw: 0, pitch: -0.07 });
   const near = useRef(false);
+  const walking = useRef(false);
   useEffect(() => {
     if (mode !== "room") {
       return;
@@ -19,7 +20,8 @@ export function ClinicCamera({ mode, paused, pad, resetKey, onNear, onEnter }: C
     look.current.yaw = 0.44;
     look.current.pitch = -0.16;
     camera.rotation.set(look.current.pitch, look.current.yaw, 0, "YXZ");
-  }, [mode, resetKey, camera]);
+    invalidate();
+  }, [mode, resetKey, camera, invalidate]);
   useEffect(() => {
     let drag: CameraDrag | null = null;
 
@@ -54,6 +56,7 @@ export function ClinicCamera({ mode, paused, pad, resetKey, onNear, onEnter }: C
       ) {
         e.preventDefault();
         keys.current.add(e.code);
+        invalidate();
       }
 
       if (e.code === "KeyE" && near.current && !e.repeat) {
@@ -82,6 +85,7 @@ export function ClinicCamera({ mode, paused, pad, resetKey, onNear, onEnter }: C
       l.pitch = THREE.MathUtils.clamp(l.pitch - (e.clientY - drag.y) * 0.003, -0.8, 0.65);
       drag.x = e.clientX;
       drag.y = e.clientY;
+      invalidate();
     };
 
     const release = (e: PointerEvent) => {
@@ -110,9 +114,11 @@ export function ClinicCamera({ mode, paused, pad, resetKey, onNear, onEnter }: C
       window.removeEventListener("pointerup", release);
       window.removeEventListener("pointercancel", release);
     };
-  }, [mode, paused, pad, gl]);
+  }, [mode, paused, pad, gl, invalidate]);
   useFrame((_, dt) => {
     if (mode !== "room" || paused) {
+      walking.current = false;
+
       return;
     }
 
@@ -128,7 +134,15 @@ export function ClinicCamera({ mode, paused, pad, resetKey, onNear, onEnter }: C
       Number(k.has("KeyD") || k.has("ArrowRight") || p.right) -
       Number(k.has("KeyA") || k.has("ArrowLeft") || p.left);
 
-    const next = walk(camera.position.x, camera.position.z, l.yaw, f, r, dt);
+    // Frames stop while nothing moves, so the first step's delta covers the rest before it.
+    const step = walking.current ? dt : 0;
+    walking.current = f !== 0 || r !== 0;
+
+    if (walking.current) {
+      invalidate();
+    }
+
+    const next = walk(camera.position.x, camera.position.z, l.yaw, f, r, step);
     camera.position.set(next.x, camera.position.y, next.z);
     camera.rotation.set(l.pitch, l.yaw, 0);
     const close = Math.hypot(camera.position.x - STATION.x, camera.position.z - STATION.z) < 2.4;

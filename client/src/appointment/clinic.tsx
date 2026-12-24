@@ -1,10 +1,10 @@
-import { useEffect, useMemo } from "react";
+import { memo, useEffect, useMemo } from "react";
 import { RoundedBox, useGLTF } from "@react-three/drei";
 import * as THREE from "three";
 import { getPatient } from "./rules";
 import { Model } from "./model";
 import { isMesh } from "./meshes";
-
+import { useShadowCaster } from "./static-shadows";
 import { STATION, type ViewMode } from "./clinic-state";
 
 function Box({ position, size, color, radius = 0.06, metal = 0 }: BoxProps) {
@@ -96,6 +96,8 @@ function Patient({ patient }: PatientProps) {
     return c;
   }, [scene, patient]);
 
+  useShadowCaster(copy);
+
   useEffect(
     () => () => {
       const materials = new Set<THREE.Material>();
@@ -121,7 +123,8 @@ function Patient({ patient }: PatientProps) {
   );
 }
 
-export function ClinicRoom({ patient, mode, onEnter }: ClinicRoomProps) {
+// Treatment ticks re-render the scene every 50 ms; the room depends on none of that state.
+export const ClinicRoom = memo(function ClinicRoom({ patient, mode, onEnter }: ClinicRoomProps) {
   const lampTarget = useMemo(() => {
     const target = new THREE.Object3D();
     target.position.copy(STATION);
@@ -223,7 +226,7 @@ export function ClinicRoom({ patient, mode, onEnter }: ClinicRoomProps) {
       ))}
     </group>
   );
-}
+});
 
 type Coordinates = [number, number, number];
 

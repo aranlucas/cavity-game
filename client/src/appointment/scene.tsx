@@ -1,8 +1,9 @@
-import { Canvas, useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
-import { Environment, Html, OrbitControls, useGLTF } from "@react-three/drei";
+import { Canvas, invalidate, useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
+import { Bvh, Environment, Html, OrbitControls, useGLTF } from "@react-three/drei";
 import {
   Component,
   Suspense,
+  memo,
   useEffect,
   useMemo,
   useRef,
@@ -28,12 +29,16 @@ import { TreatmentParticles } from "./treatment-particles";
 import { Model } from "./model";
 import { isMesh } from "./meshes";
 import { setControlsTarget } from "./camera-controls";
+import { ContextRecovery } from "./static-shadows";
 
 const MOUTH_SCALE = 0.045;
 
 // Headless Chromium uses CPU rendering. The browser suite exercises the scene and
 // its inputs at a smaller drawing-buffer size, including the first frame.
 const browserTest = import.meta.env.DEV && import.meta.env.MODE === "e2e";
+
+// Only the instrument moves, so the shadow map is redrawn on request (see static-shadows.ts).
+const shadows = browserTest ? false : { autoUpdate: false, type: THREE.PCFShadowMap };
 
 function Mouth({ state, onLoaded }: MouthProps) {
   const { scene } = useGLTF("/models/treatment-mouth.glb");
@@ -109,6 +114,7 @@ function Mouth({ state, onLoaded }: MouthProps) {
         o.scale.multiplyScalar(Math.max(0.001, Math.sqrt(amount)));
       }
     });
+    invalidate();
   }, [copy, originalScales, state.step, state.progress, state.patient]);
 
   return <primitive object={copy} />;
@@ -116,12 +122,26 @@ function Mouth({ state, onLoaded }: MouthProps) {
 
 function Instrument({ tool, position, working }: InstrumentProps) {
   const group = useRef<THREE.Group>(null);
-  useFrame(({ clock }, dt) => {
+
+  // Draw the resting pose after the vibration stops.
+  useEffect(() => invalidate(), [working]);
+  useFrame(({ clock, gl, invalidate: requestFrame }, dt) => {
     if (!group.current) {
       return;
     }
 
-    group.current.position.lerp(position.current, 1 - Math.exp(-dt * 22));
+    const moving = group.current.position.distanceToSquared(position.current) > 1e-6;
+
+    if (moving) {
+      // Frames stop at rest, so the first delta of a move can be arbitrarily long.
+      group.current.position.lerp(position.current, 1 - Math.exp(-Math.min(dt, 0.05) * 22));
+      gl.shadowMap.needsUpdate = true;
+    }
+
+    if (moving || working) {
+      requestFrame();
+    }
+
     group.current.rotation.z =
       -0.65 + (working && tool !== "curing" ? Math.sin(clock.elapsedTime * 60) * 0.018 : 0);
   });
@@ -169,6 +189,7 @@ function CameraReset({ resetKey, mode }: CameraResetProps) {
     camera.lookAt(STATION.x, STATION.y + 0.015, STATION.z);
 
     setControlsTarget(controls, STATION.x, STATION.y + 0.015, STATION.z);
+    invalidate();
   }, [resetKey, mode, camera, controls, size.width, size.height]);
 
   return null;
@@ -183,11 +204,31 @@ function BrowserTestFrames() {
     if (performance.now() >= nextDrawAt.current) {
       gl.render(scene, camera);
       nextDrawAt.current = performance.now() + 1_000;
+    } else {
+      // Keep the loop alive until the latest change has been drawn.
+      invalidate();
     }
   }, 1);
 
   return null;
 }
+
+// Environment redraws its cube map whenever its children change identity, so keep them
+// out of the scene that re-renders on every treatment tick.
+const StudioLight = memo(function StudioLight() {
+  return (
+    <Environment resolution={128}>
+      <mesh scale={10}>
+        <sphereGeometry />
+        <meshBasicMaterial color="#a2aaa4" side={THREE.BackSide} />
+      </mesh>
+      <mesh position={[-3, 4, 2]}>
+        <planeGeometry args={[3, 6]} />
+        <meshBasicMaterial color="white" />
+      </mesh>
+    </Environment>
+  );
+});
 
 export function TreatmentScene({
   state,
@@ -207,7 +248,8 @@ export function TreatmentScene({
   return (
     <AssetBoundary>
       <Canvas
-        shadows={!browserTest}
+        frameloop="demand"
+        shadows={shadows}
         dpr={browserTest ? 0.25 : [1, 1.75]}
         gl={browserTest ? { antialias: false } : undefined}
         camera={{ position: [2.7, 1.95, 3.8], fov: 50, near: 0.005, far: 40 }}
@@ -217,6 +259,7 @@ export function TreatmentScene({
         }}
       >
         {browserTest ? <BrowserTestFrames /> : null}
+        <ContextRecovery />
         <color attach="background" args={["#c9cdbb"]} />
         <fog attach="fog" args={["#c9cdbb", 12, 30]} />
         <ambientLight intensity={0.42} />
@@ -240,16 +283,7 @@ export function TreatmentScene({
             </Html>
           }
         >
-          <Environment resolution={128}>
-            <mesh scale={10}>
-              <sphereGeometry />
-              <meshBasicMaterial color="#a2aaa4" side={THREE.BackSide} />
-            </mesh>
-            <mesh position={[-3, 4, 2]}>
-              <planeGeometry args={[3, 6]} />
-              <meshBasicMaterial color="white" />
-            </mesh>
-          </Environment>
+          <StudioLight />
           <ClinicRoom patient={state.patient} mode={mode} onEnter={onEnter} />
           {/* Original scanned teaching cast remains on the cabinet, apart from the patient's mouth. */}
           <group position={[-4.3, 1.13, -1.65]} scale={0.085}>
@@ -357,6 +391,7 @@ function TreatmentMouth({
     local.copy(e.point).sub(STATION).divideScalar(MOUTH_SCALE);
     cursor.current.copy(local);
     cursor.current.y += 0.06;
+    invalidate();
 
     if (!session) {
       return;
@@ -385,6 +420,7 @@ function TreatmentMouth({
     onTarget(index);
     cursor.current.copy(locationAt(spot));
     cursor.current.y += 0.05;
+    invalidate();
   }
 
   return (
@@ -405,7 +441,9 @@ function TreatmentMouth({
         }}
         onPointerUp={() => onHold(false)}
       >
-        <Mouth state={state} onLoaded={onReady} />
+        <Bvh firstHitOnly>
+          <Mouth state={state} onLoaded={onReady} />
+        </Bvh>
       </group>
       {mode === "treatment" &&
         state.step < steps.length &&
