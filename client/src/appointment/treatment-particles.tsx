@@ -21,13 +21,20 @@ const trajectory = `
 export function TreatmentParticles({ tool, working }: TreatmentParticlesProps) {
   const elapsedTime = useRef({ value: 0 });
 
-  useFrame(({ clock }) => {
+  const visible = working && (tool === "polisher" || tool === "excavator");
+
+  useFrame(({ clock, invalidate }) => {
+    if (!visible) {
+      return;
+    }
+
     elapsedTime.current.value = clock.elapsedTime;
+    invalidate();
   });
 
   return (
     <instancedMesh
-      visible={working && (tool === "polisher" || tool === "excavator")}
+      visible={visible}
       args={[undefined, undefined, particleCount]}
       frustumCulled={false}
     >

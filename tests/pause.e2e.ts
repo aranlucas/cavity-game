@@ -3,6 +3,8 @@ import { expect } from "e2e";
 import { initial } from "../client/src/appointment/rules";
 import { decodeSave } from "../client/src/appointment/save";
 
+type SceneActivity = { pendingFrames: number; z: number };
+
 test("Escape repeat and keyboard help in the pause menu", async ({ app, browser, screen }) => {
   await app.open("/");
   await expect(screen.getByRole("button", "Approach the patient chair")).toBeVisible();
@@ -103,4 +105,39 @@ test("room drags need a fresh touch after capture loss or a tab switch", async (
   expect(await yaw()).not.toBe(beforeHide);
   const raw = await browser.evaluate(() => localStorage.getItem("little-smiles:clinic:v1"));
   expect(decodeSave(raw)?.appointment.progress).toEqual(appointment.progress);
+});
+
+test("a still clinic stops drawing and wakes for the movement pad", async ({
+  app,
+  browser,
+  screen,
+}) => {
+  await browser.setViewport({ width: 550, height: 900 });
+  await app.open("/");
+  await expect(screen.getByRole("button", "Approach the patient chair")).toBeVisible();
+
+  const scene = () =>
+    browser.evaluate<SceneActivity>(`async () => {
+      const { _roots } = await import('/node_modules/.vite/deps/@react-three_fiber.js');
+      const { internal, camera } = _roots.get(document.querySelector('canvas')).store.getState();
+      return { pendingFrames: internal.frames, z: camera.position.z };
+    }`);
+
+  const settled = () =>
+    expect
+      .poll(async () => (await scene()).pendingFrames, { intervals: [50], timeout: 20_000 })
+      .toBe(0);
+
+  await settled();
+  const start = (await scene()).z;
+  await screen.getByRole("button", "Move forward").hover();
+  await browser.mouse.down();
+
+  try {
+    await expect.poll(async () => (await scene()).z, { timeout: 20_000 }).toBeLessThan(start);
+  } finally {
+    await browser.mouse.up();
+  }
+
+  await settled();
 });
