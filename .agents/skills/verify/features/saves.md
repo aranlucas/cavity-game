@@ -19,14 +19,14 @@ Preconditions: `doctor 0`.
 1. Finish the first stage, reload and sit down again. Expect `A fresh start` and the same points before and after. You start in the room.
 
    ```sh
-   fresh; sit; treat 1 1 && treat 1 2; look; saved
-   act 'await page.reload(); return "reloaded"'; arrive; look; sit; look
+   fresh; sit; treat 1 1 && treat 1 2; hud; saved
+   act 'await page.reload(); return "reloaded"'; arrive; hud; sit; hud
    ```
 
 2. Load a broken save, then one with impossible points. Both must show Mia, day 1, `0 care points`.
 
    ```sh
-   load() { act "await page.goto($(js "$URL/favicon.svg")); await page.evaluate(s => localStorage.setItem('little-smiles:clinic:v1', s), $(js "$1")); await page.goto($(js "$URL/")); return 'loaded'"; arrive; look; }
+   load() { act "await page.goto($(js "$URL/favicon.svg")); await page.evaluate(s => localStorage.setItem('little-smiles:clinic:v1', s), $(js "$1")); await page.goto($(js "$URL/")); return 'loaded'"; arrive; hud; }
    load '{broken'
    load '{"version":1,"sound":true,"appointment":{"patient":1,"step":1,"day":3,"dayScore":0,"score":999999,"comfort":100,"heat":0,"started":true,"paused":false,"cooldown":false,"recovering":false,"progress":[0,0,0],"stickers":[0]}}'
    ```
@@ -41,7 +41,7 @@ Preconditions: `doctor 0`.
 
    ```sh
    tap 'Pause and controls'; act "await page.getByText('Clinic day & sticker collection').click(); return await page.getByRole('dialog').innerText()"
-   tap 'Start new day'; look; saved
+   tap 'Start new day'; hud; saved
    ```
 
 5. Read the console. Expect no errors.

@@ -19,7 +19,7 @@ Preconditions: `doctor 0`.
 1. Look at the room. Expect Mia, day 1, 0 points, and a picture with the chair and the patient.
 
    ```sh
-   fresh; look; where; shot room
+   fresh; hud; position; shot room
    ```
 
 2. Walk into the chair, then into the walls. `push` holds a key until you stop moving. The first must end between the chair and the trolley: x at least `1.13`, z at least `-0.42`. The second must end inside the walls: x at most `4.4`, z at least `-3.5`.
@@ -33,7 +33,7 @@ Preconditions: `doctor 0`.
 
    ```sh
    fresh; act 'await page.setViewportSize({ width: 390, height: 844 }); return await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)'
-   where
+   position
    act "$SPOT const start = (await spot()).z; await page.getByRole('button', { name: 'Move forward' }).hover(); await page.mouse.down(); for (let i = 0; i < 200 && start - (await spot()).z < 0.5; i++) await page.waitForTimeout(50); await page.mouse.up(); return await spot()"
    shot phone
    ```
