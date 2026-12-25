@@ -7,63 +7,92 @@ description: Verify Little Smiles (cavity-game) by playing it in a headless brow
 
 `pnpm run ci` covers the suites. This plays the game with real key presses and looks at the 3D scene. No secrets are needed.
 
+Run every block from the repository root, in one bash or zsh shell. You need Node.js, pnpm, jq, perl, lsof and Google Chrome.
+
 ## Launch
 
+The run starts the dev server on a copy of your working tree in a temporary folder, with a temporary home folder and an empty environment. Your checkout, its `.git` and `node_modules` stay as they are. Portless serves the copy through a private proxy, as `pnpm run dev` does, so several runs can share the machine.
+
 ```sh
-OUT=$(mktemp -d); echo $OUT
-pnpm install --frozen-lockfile
-(cd client && exec node_modules/.bin/vite --mode e2e --host 127.0.0.1 --port 5183 --strictPort) > $OUT/app.log 2>&1 & echo $! > $OUT/app.pid
-curl -s -o /dev/null -w '%{http_code}\n' --retry 40 --retry-delay 1 --retry-connrefused http://127.0.0.1:5183/
-pw() { (cd $OUT && npx -y @playwright/cli@latest -s=little-smiles "$@"); }
-look() { pw --raw eval '() => ["h1", ".objective-hud h2", ".treatment-hint", ".comfort-row", ".clinic-day-line", ".interact-prompt button"].map(s => document.querySelector(s)?.innerText.replace(/\s+/g, " ")).join(" | ")'; }
-# sit: walk around the trolley to the chair, then press E
-sit() { pw --raw run-code 'async page => { const k = page.keyboard; await k.down("d"); await page.waitForTimeout(2500); await k.up("d"); await k.down("w"); try { await page.getByRole("button", { name: /(Begin|Resume) treatment/ }).and(page.locator(":enabled")).waitFor({ timeout: 20000 }); } finally { await k.up("w"); } await k.press("e"); }'; }
-# treat <instrument key> <spot>: hold Space on an unfinished tooth until it is done or the stage changes
-treat() { pw --raw run-code "async page => { await page.keyboard.press('$1'); await page.getByRole('button', { name: 'Treat spot $2' }).focus(); const stage = () => document.querySelector('.objective-hud h2')?.textContent; const before = await page.evaluate(stage); await page.keyboard.down('Space'); try { await page.waitForFunction(b => document.activeElement.disabled || document.querySelector('.objective-hud h2')?.textContent !== b, before, { timeout: 30000 }); } finally { await page.keyboard.up('Space'); } }"; }
-pw open http://127.0.0.1:5183/
-pw --raw run-code 'async page => { await page.getByRole("button", { name: "Approach the patient chair" }).waitFor({ timeout: 60000 }) }'
+inside() { cd "${1:?run Launch first}" && shift && exec env -i PATH="$NODE_BIN:$PATH" HOME="$RUN/home" TMPDIR="${TMPDIR:-/tmp}" LANG=en_US.UTF-8 HUSKY=0 COREPACK_ENABLE_DOWNLOAD_PROMPT=0 PORTLESS_STATE_DIR="$RUN/portless" PORTLESS_PORT="${PROXY_PORT:-}" PORTLESS_HTTPS=0 PORTLESS_SYNC_HOSTS=0 CLOUDFLARE_DEV_REGISTRY_PATH="$RUN/registry" "$@"; }
+at() { (inside "$@"); }
+sources() { (cd "${ROOT:?}" && git --no-optional-locks -c core.quotePath=false -c core.fsmonitor=false ls-files -co --exclude-standard | while IFS= read -r f; do [ -f "$f" ] && echo "$f"; done); }
+owner() { [ -n "$2" ] && [ "$(lsof -nP -t -iTCP:"$1" -sTCP:LISTEN | sort -u)" = "$2" ]; }
+kin() { local p; echo "$1"; for p in $(pgrep -P "$1"); do kin "$p"; done; }
+born() { echo $(ps -o lstart= -p "$1"); }
+track() { local p g; [ -n "$1" ] && for p in $(kin "$1"); do for g in $(ps -o pgid= -p "$p"); do [ "$g" = "$(echo $(ps -o pgid= -p $$))" ] || grep -q "^$g " "$RUN/groups" || echo "$g $(born "$g")" >> "$RUN/groups"; done; done; }
+living() { local g at; while read -r g at; do [ -n "$(born "$g")" ] && [ "$(born "$g")" != "$at" ] || { pgrep -g "$g" > /dev/null && echo "$g"; }; done < "${RUN:?}/groups"; }
+launch() {
+  [ -z "${RUN:-}" ] || { echo "RUN is set: clean up the earlier run first"; return 1; }
+  ROOT=$PWD LAUNCHED= CHECKED= APP= PROXY_PORT= APP_PORT= NODE_BIN=$(dirname "$(node -p process.execPath)") EVIDENCE=${VERIFY_EVIDENCE:-$(mktemp -d)}
+  RUN=$(mktemp -d "$(cd "${TMPDIR:-/tmp}" && pwd)/verify-little-smiles.XXXXXX") && COPY=$RUN/app && : > "$RUN/groups" && mkdir -p "$COPY" "$RUN/home" "$EVIDENCE" || return 1
+  sources > "$RUN/sources" && tar -cf - -T "$RUN/sources" | tar -xf - -C "$COPY" || return 1
+  { at "$COPY" pnpm install --frozen-lockfile && at "$COPY" npm install --prefix "$RUN/cli" @playwright/cli@0.1.27; } > "$EVIDENCE/build.log" 2>&1 < /dev/null || { tail -20 "$EVIDENCE/build.log"; return 1; }
+  PROXY_PORT=$(node -e 'const s=require("net").createServer().listen(0,"127.0.0.1",()=>{console.log(s.address().port);s.close()})')
+  inside "$COPY/client" perl -e 'setpgrp; exec @ARGV' node_modules/.bin/portless run --no-worktree --name verify.cavity-game node_modules/.bin/vite --mode "${VERIFY_MODE:-development}" > "$EVIDENCE/app.log" 2>&1 < /dev/null & APP=$!
+  local i; for i in $(seq 60); do
+    sleep 0.5; PROXY=$(cat "$RUN/portless/proxy.pid" 2> /dev/null); track "$APP"; track "$PROXY"; kill -0 "$APP" || break
+    owner "$PROXY_PORT" "$PROXY" && at "$COPY/client" node_modules/.bin/portless list --json < /dev/null | jq -r '.routes[] | "\(.pid) \(.port) \(.url)"' > "$RUN/route" && read -r ROUTE_PID APP_PORT URL < "$RUN/route" && curl -sf -o /dev/null "$URL/" && printf 200 && LAUNCHED=$RUN && return
+  done
+  tail -20 "$EVIDENCE/app.log"; return 1
+}
+launch; echo " launch $?"
 ```
 
-Ready when the last command returns without an error; until then the models are loading. A new shell needs `OUT` and the functions again; the browser session survives.
+`200 launch 0` means the server answers. Anything else: read `build.log` and `app.log` in `$EVIDENCE`, clean up and stop.
+
+## Doctor
+
+```sh
+doctor() {
+  local bad=0; CHECKED=
+  check() { if eval "$2" > /dev/null 2>&1; then echo "ok      $1"; else echo "FAILED  $1"; bad=1; fi; }
+  same() { local f; sources | cmp - "$RUN/sources" && while IFS= read -r f; do cmp "$ROOT/$f" "$COPY/$f" || return 1; done < "$RUN/sources"; }
+  loopback() { local g p; ! for g in $(living); do for p in $(pgrep -g "$g"); do lsof -nP -a -p "$p" -iTCP -sTCP:LISTEN -Fn; done; done | grep '^n' | grep -v '^n127\.0\.0\.1:\|^n\[::1\]:'; }
+  check "Launch passed" '[ -n "${LAUNCHED:-}" ] && [ "$LAUNCHED" = "$RUN" ]'
+  check "app process is alive and owns the route" 'kill -0 "$APP" && [ "$ROUTE_PID" = "$APP" ]'
+  check "proxy port is ours" 'owner "$PROXY_PORT" "$PROXY" && at "$COPY/client" node_modules/.bin/portless doctor'
+  check "app port is ours" 'owner "$APP_PORT" "$(pgrep -P "$APP")"'
+  check "servers listen on loopback only" loopback
+  check "copy matches this checkout" same
+  check "server runs in this copy" 'lsof -a -p "$(pgrep -P "$APP")" -d cwd -Fn | grep -q "$(basename "$RUN")/app/client$" && curl -sf "$URL/favicon.svg" | cmp - "$COPY/client/public/favicon.svg"'
+  [ $bad = 0 ] && CHECKED=$RUN
+}
+doctor; echo "doctor $?"
+```
+
+Go on only after `doctor 0`: the helpers refuse to run without it. After you change a file, clean up and launch again.
 
 ## Drive
 
-```sh
-# Walk to the chair and inspect both teeth: "Look closely", then "A fresh start"
-pw screenshot --filename=room.png
-sit && look
-pw screenshot --filename=chair.png
-treat 1 1 && treat 1 2 && look
-# Reload: the stage and care points survive, and you are back in the room
-pw --raw reload && look && sit && look
-# Finish the visit: "Mia earned the Cosmic explorer sticker."
-treat 2 1 && treat 2 2 && treat 3 1 && treat 3 2 && treat 4 1 && treat 4 2 && treat 5 1 && treat 5 2
-pw --raw find 'earned the'
-# Next patient, on a phone with the touch pad: "Leo", true means no sideways scroll
-pw --raw click "getByRole('button', { name: /Meet your next patient/ })" && look
-pw resize 390 844
-pw --raw click "getByRole('button', { name: 'Move forward' })"
-pw --raw eval '() => document.documentElement.scrollWidth <= innerWidth'
-pw screenshot --filename=phone.png
-pw console error
-```
+First run the helpers block in [features/README.md](features/README.md), which also lists each feature. Then run the files your change touches, or all three for a change to shared code or the scene. Then try to break what you changed.
 
-Open the screenshots. A blank or untextured canvas passes every DOM check, so the room, the mouth close-up and the phone view must be judged by eye.
+## Evidence
 
-Then try to break your change:
-
-- Hold the bur (`3`) on a tooth past two seconds. Heat reaches 100%, the hint says to let it cool, and progress stops until it does.
-- Hold a tooth with the wrong instrument. Nothing may progress.
-- Press **Escape** or **Q** while holding a tooth. The hold must end, and progress must stay after you come back.
-- Walk into the chair, trolley and walls (`obstacles` in `client/src/appointment/navigation.ts`). You must not pass through.
-- `pw localstorage-set little-smiles:clinic:v1 '{broken'` from `http://127.0.0.1:5183/favicon.svg` (the game rewrites the save on unload), then open the game. Expect a fresh day with Mia.
+Screenshots and logs go to `$EVIDENCE`, outside the repository. Open every screenshot: a blank or untextured canvas passes every text check, so judge the room, the mouth and the phone view by eye.
 
 ## Clean up
 
+Run this after every Launch, also a failed one. It stops the process groups this run recorded, so it works when the app, the proxy or the browser has already died.
+
 ```sh
-pw close; kill $(cat $OUT/app.pid)
+cleanup() {
+  local g s i; CHECKED=
+  [ -n "${RUN:-}" ] && [ -f "$RUN/groups" ] || { echo "nothing was launched"; return 0; }
+  [ -d "$RUN/cli" ] && cli close
+  for s in TERM KILL; do
+    for g in $(living); do kill -$s "-$g"; done
+    for i in $(seq 20); do [ -z "$(living)" ] && break; sleep 0.5; done
+  done
+  [ -z "$(living)" ] || { echo "STILL RUNNING, process groups:" $(living); return 1; }
+  [ -n "$PROXY_PORT" ] && lsof -nP -iTCP:"$PROXY_PORT,${APP_PORT:-$PROXY_PORT}" -sTCP:LISTEN && echo "that listener is not from this run: left alone"
+  rm -rf "${RUN:?}"; unset RUN; ls "$EVIDENCE" && echo "no process left from this run, evidence: $EVIDENCE"
+}
+cleanup; echo "cleanup $?"; git --no-optional-locks status --short
 ```
+
+The status must show only your own changes.
 
 ## Report
 
-Give each step you ran, the `look` line that proves it, console errors, and the screenshot paths in `$OUT`. If the launch failed, quote the error from `$OUT/app.log`.
+Give each step you ran, the output that proves it, and the evidence path. Say that Safari, Firefox, real touch screens, sound and the deployed site were not covered. On a machine without a GPU, set `VERIFY_MODE=e2e` before Launch: it draws a small, shadowless picture. Say so in the report.
