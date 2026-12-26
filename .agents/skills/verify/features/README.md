@@ -22,7 +22,7 @@ treat() { act "await page.keyboard.press($(js "$1")); await page.getByRole('butt
 saved() { act "return await page.evaluate(() => localStorage.getItem('little-smiles:clinic:v1'))"; }
 arrive() { act "await page.getByRole('button', { name: 'Approach the patient chair' }).waitFor({ timeout: 60000 }); return 'in the room'"; }
 shot() { act "await page.screenshot({ path: $(js "$EVIDENCE/$1.png") }); return 'saved'"; }
-fresh() { local out; ready || return 1; cli close > /dev/null 2>&1; out=$(in_run "$EVIDENCE" "$RUN/cli/node_modules/.bin/playwright-cli" -s="$(basename "$RUN")" open "$URL/" < /dev/null 2>&1); track "$(echo "$out" | sed -n 's/.*opened with pid \([0-9]*\).*/\1/p')"; arrive || echo "$out"; }
+fresh() { local out daemon; ready || return 1; daemon=$(verify_run close) || return 1; if [ -n "$daemon" ]; then cli close > /dev/null || return 1; fi; out=$(in_run "$EVIDENCE" "$RUN/cli/node_modules/.bin/playwright-cli" -s="$(basename "$RUN")" open "$URL/" < /dev/null 2>&1); verify_run browser "$(echo "$out" | sed -n 's/.*opened with pid \([0-9]*\).*/\1/p')" || return 1; arrive || echo "$out"; }
 ```
 
 Every helper prints what the page shows. A `FAILED:` or `REFUSED:` line is a finding.
