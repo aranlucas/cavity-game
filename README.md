@@ -2,7 +2,9 @@
 
 [![Checks](https://github.com/aranlucas/cavity-game/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/aranlucas/cavity-game/actions/workflows/ci.yml)
 
-A gentle single-player dental-care game: explore a 3D clinic and care for three fictional patients. The anatomy and treatment sequence are simplified fiction, not clinical training.
+Explore a 3D dental clinic, meet three patients and use five instruments to help them through their visits. This single-player game uses fictional characters and simplified anatomy. It is for play only.
+
+Open the in-game menu for controls. Progress stays in the current browser, so return with the same profile and site address to resume a visit.
 
 ![Original Blender render of a patient in the Little Smiles clinic](assets/patient-preview.png)
 
@@ -17,7 +19,7 @@ pnpm install
 pnpm run dev
 ```
 
-Open **https://cavity-game.localhost**, served by [Portless](https://github.com/vercel-labs/portless); its first run may ask for `sudo`. No backend or account is needed. Progress saves in the browser's local storage. The in-game menu lists the controls.
+Open [the local clinic](https://cavity-game.localhost). [Portless](https://github.com/vercel-labs/portless) may ask for `sudo` on first use. The game runs without an account or backend.
 
 ## Check and deploy
 
