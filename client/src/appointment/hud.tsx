@@ -150,6 +150,13 @@ function TreatmentHud({
   );
 }
 
+function setDirection(pad: MovementPad, direction: MoveDir, pressed: boolean) {
+  if (pad[direction] !== pressed) {
+    pad[direction] = pressed;
+    invalidate();
+  }
+}
+
 function RoomControls({
   state,
   ready,
@@ -197,12 +204,11 @@ function RoomControls({
             aria-label={`Move ${direction}`}
             onPointerDown={(e) => {
               e.currentTarget.setPointerCapture(e.pointerId);
-              pad.current[direction] = true;
-              invalidate();
+              setDirection(pad.current, direction, true);
             }}
-            onPointerUp={() => (pad.current[direction] = false)}
-            onPointerCancel={() => (pad.current[direction] = false)}
-            onLostPointerCapture={() => (pad.current[direction] = false)}
+            onPointerUp={() => setDirection(pad.current, direction, false)}
+            onPointerCancel={() => setDirection(pad.current, direction, false)}
+            onLostPointerCapture={() => setDirection(pad.current, direction, false)}
           >
             {["↑", "←", "↓", "→"][i]}
           </button>
