@@ -107,7 +107,7 @@ test("room drags need a fresh touch after capture loss or a tab switch", async (
   expect(decodeSave(raw)?.appointment.progress).toEqual(appointment.progress);
 });
 
-test("a still clinic stops drawing and wakes for the movement pad", async ({
+test("a still clinic wakes for the movement pad and resumes after opposing inputs", async ({
   app,
   browser,
   screen,
@@ -135,7 +135,22 @@ test("a still clinic stops drawing and wakes for the movement pad", async ({
 
   try {
     await expect.poll(async () => (await scene()).z, { timeout: 20_000 }).toBeLessThan(start);
+
+    await browser.keyboard.down("s");
+    await settled();
+    const stopped = (await scene()).z;
+    await browser.keyboard.up("s");
+    await expect.poll(async () => (await scene()).z, { timeout: 20_000 }).toBeLessThan(stopped);
+
+    await browser.keyboard.down("s");
+    await settled();
+    const stoppedAgain = (await scene()).z;
+    await browser.mouse.up();
+    await expect
+      .poll(async () => (await scene()).z, { timeout: 20_000 })
+      .toBeGreaterThan(stoppedAgain);
   } finally {
+    await browser.keyboard.up("s");
     await browser.mouse.up();
   }
 

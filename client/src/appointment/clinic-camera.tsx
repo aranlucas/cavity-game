@@ -64,7 +64,12 @@ export function ClinicCamera({ mode, paused, pad, resetKey, onNear, onEnter }: C
       }
     };
 
-    const up = (e: KeyboardEvent) => keys.current.delete(e.code);
+    const up = (e: KeyboardEvent) => {
+      // Opposing inputs can stop the frame loop while both are held.
+      if (keys.current.delete(e.code)) {
+        invalidate();
+      }
+    };
 
     const pointerDown = (e: PointerEvent) => {
       if (e.button !== 0 || drag) {
