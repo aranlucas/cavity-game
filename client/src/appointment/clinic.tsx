@@ -3,7 +3,7 @@ import { RoundedBox, useGLTF } from "@react-three/drei";
 import * as THREE from "three";
 import { getPatient } from "./rules";
 import { Model } from "./model";
-import { isMesh } from "./meshes";
+import { isMesh, materialsOf } from "./meshes";
 import { useShadowCaster } from "./static-shadows";
 import { STATION, type ViewMode } from "./clinic-state";
 
@@ -103,7 +103,7 @@ function Patient({ patient }: PatientProps) {
       const materials = new Set<THREE.Material>();
       copy.traverse((o) => {
         if (isMesh(o)) {
-          for (const material of Array.isArray(o.material) ? o.material : [o.material]) {
+          for (const material of materialsOf(o)) {
             materials.add(material);
           }
         }

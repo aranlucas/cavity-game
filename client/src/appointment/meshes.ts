@@ -4,3 +4,7 @@ import * as THREE from "three";
 export function isMesh(object: THREE.Object3D): object is THREE.Mesh {
   return object instanceof THREE.Mesh;
 }
+
+export function materialsOf(mesh: THREE.Mesh): THREE.Material[] {
+  return Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+}

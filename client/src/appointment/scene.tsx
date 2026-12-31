@@ -27,7 +27,7 @@ import { STATION, type MovementPad, type ViewMode } from "./clinic-state";
 import { surfaceState } from "./surface";
 import { TreatmentParticles } from "./treatment-particles";
 import { Model } from "./model";
-import { isMesh } from "./meshes";
+import { isMesh, materialsOf } from "./meshes";
 import { setControlsTarget } from "./camera-controls";
 import { ContextRecovery } from "./static-shadows";
 
@@ -60,7 +60,7 @@ function Mouth({ state, onLoaded }: MouthProps) {
     () => () =>
       copy.traverse((o) => {
         if (isMesh(o) && o.name.startsWith("filling_")) {
-          for (const material of Array.isArray(o.material) ? o.material : [o.material]) {
+          for (const material of materialsOf(o)) {
             material.dispose();
           }
         }
@@ -104,7 +104,7 @@ function Mouth({ state, onLoaded }: MouthProps) {
       if (match[1] === "filling") {
         o.scale.multiplyScalar(0.65 + 0.35 * amount);
 
-        for (const material of Array.isArray(o.material) ? o.material : [o.material]) {
+        for (const material of materialsOf(o)) {
           if (material instanceof THREE.MeshStandardMaterial) {
             material.color.set(visual.cured ? "#f2ebd3" : "#d8d6bc");
             material.roughness = visual.cured ? 0.22 : 0.6;

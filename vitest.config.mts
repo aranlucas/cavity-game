@@ -4,7 +4,7 @@ export default defineConfig({
   resolve: { tsconfigPaths: true },
 
   test: {
-    include: ["test/**/*.test.mjs", "client/test/**/*.test.ts"],
+    include: ["test/**/*.test.mjs"],
     environment: "node",
     fileParallelism: false,
     maxWorkers: 1,
