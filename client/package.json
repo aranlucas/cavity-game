@@ -6,7 +6,10 @@
   "scripts": {
     "dev": "portless run --name cavity-game vite",
     "build": "tsc -b && cf deploy --dry-run",
-    "deploy": "tsc -b && cf deploy"
+    "deploy": "tsc -b && cf deploy",
+    "lint": "pnpm --workspace-root run lint",
+    "format": "pnpm --workspace-root run format",
+    "test": "vitest run --root .."
   },
   "dependencies": {
     "@react-three/drei": "10.7.9",
