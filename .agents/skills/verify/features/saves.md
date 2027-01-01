@@ -52,4 +52,4 @@ Preconditions: `doctor 0`.
 
 ## Gotchas
 
-- The game writes the save again when the page closes. Change a save from `/favicon.svg`, as `load` does.
+- The game writes unsaved changes when the page closes. Change a save from `/favicon.svg`, as `load` does.

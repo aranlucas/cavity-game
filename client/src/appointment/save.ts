@@ -101,6 +101,14 @@ export function loadGame(): SavedGame | null {
   }
 }
 
+export function hasSave(): boolean {
+  try {
+    return window.localStorage.getItem(SAVE_KEY) !== null;
+  } catch {
+    return false;
+  }
+}
+
 /** Returns false for private browsing or quota failures without interrupting play. */
 export function saveGame(appointment: Appointment, sound: boolean): boolean {
   try {

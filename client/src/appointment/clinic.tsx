@@ -1,11 +1,15 @@
 import { memo, useEffect, useMemo } from "react";
 import { RoundedBox, useGLTF } from "@react-three/drei";
+import type { ThreeEvent } from "@react-three/fiber";
 import * as THREE from "three";
 import { getPatient } from "./rules";
 import { Model } from "./model";
 import { isMesh, materialsOf } from "./meshes";
 import { useShadowCaster } from "./static-shadows";
 import { STATION, type ViewMode } from "./clinic-state";
+
+// Pixels a press may wander and still count as a click on the chair, not a drag to look around.
+const CLICK_SLOP = 8;
 
 function Box({ position, size, color, radius = 0.06, metal = 0 }: BoxProps) {
   return (
@@ -132,6 +136,12 @@ export const ClinicRoom = memo(function ClinicRoom({ patient, mode, onEnter }: C
     return target;
   }, []);
 
+  const enterOnClick = (e: ThreeEvent<MouseEvent>) => {
+    if (e.delta <= CLICK_SLOP) {
+      onEnter();
+    }
+  };
+
   return (
     <group>
       <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
@@ -195,12 +205,12 @@ export const ClinicRoom = memo(function ClinicRoom({ patient, mode, onEnter }: C
       <group
         position={[0, 0, -0.6]}
         rotation={[0, Math.PI, 0]}
-        onClick={mode === "room" ? onEnter : undefined}
+        onClick={mode === "room" ? enterOnClick : undefined}
       >
         <Model url="/models/chair.glb" />
       </group>
       <Patient patient={patient} />
-      <group onClick={mode === "room" ? onEnter : undefined}>
+      <group onClick={mode === "room" ? enterOnClick : undefined}>
         <Model url="/models/equipment.glb" />
       </group>
       <primitive object={lampTarget} />
