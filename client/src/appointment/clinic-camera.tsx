@@ -42,6 +42,11 @@ export function ClinicCamera({ mode, paused, pad, resetKey, onNear, onEnter }: C
         return;
       }
 
+      // Leave shortcuts such as Ctrl+S or Cmd+D to the browser.
+      if (e.ctrlKey || e.metaKey || e.altKey) {
+        return;
+      }
+
       if (
         [
           "KeyW",
@@ -65,6 +70,12 @@ export function ClinicCamera({ mode, paused, pad, resetKey, onNear, onEnter }: C
     };
 
     const up = (e: KeyboardEvent) => {
+      // macOS sends no keyup for a key released while Command is down.
+      if (e.key === "Meta") {
+        keys.current.clear();
+        invalidate();
+      }
+
       // Opposing inputs can stop the frame loop while both are held.
       if (keys.current.delete(e.code)) {
         invalidate();

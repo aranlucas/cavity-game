@@ -3,7 +3,7 @@ import { TreatmentScene } from "./appointment/scene";
 import { ClinicHud } from "./appointment/hud";
 import { advance, canTreat, initial, steps, tools, treating, type Tool } from "./appointment/rules";
 import { idlePad, type ViewMode } from "./appointment/clinic-state";
-import { loadGame, saveGame } from "./appointment/save";
+import { hasSave, loadGame, saveGame } from "./appointment/save";
 import { useClinicSound } from "./appointment/use-clinic-sound";
 import "./appointment/hud.css";
 
@@ -42,10 +42,23 @@ export default function App() {
 
     previousStep.current = state.step;
   }, [state, sound, chime]);
+  const stored = useRef(saved && { state, sound });
   useEffect(() => {
     const persist = () => {
       const snapshot = saveSnapshot.current;
-      setSaveAvailable(saveGame(snapshot.state, snapshot.sound));
+
+      // An idle tab must not put its old visit back over the one another tab is saving.
+      if (
+        stored.current?.state === snapshot.state &&
+        stored.current.sound === snapshot.sound &&
+        hasSave()
+      ) {
+        return;
+      }
+
+      const written = saveGame(snapshot.state, snapshot.sound);
+      stored.current = written ? snapshot : null;
+      setSaveAvailable(written);
     };
 
     const timer = window.setInterval(persist, 1000);
@@ -147,6 +160,10 @@ export default function App() {
       }
 
       if (e.target instanceof HTMLElement && e.target.closest("dialog,input")) {
+        return;
+      }
+
+      if (e.ctrlKey || e.metaKey || e.altKey) {
         return;
       }
 
